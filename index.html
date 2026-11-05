@@ -1,0 +1,867 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- ARTIFACT-START -->
+<title>樂曲光譜</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap">
+<style>
+/* Layout: a dark concert stage. The wide "stage" canvas plays the music as light; below it sits
+   the structure map, read like a printed concert programme: one row per voice, one cell per bar. */
+:root {
+  --ink: #0c0e16;        /* page */
+  --stage: #07080e;      /* canvas ground */
+  --panel: #131724;      /* raised surfaces */
+  --line: #262c3f;       /* hairlines */
+  --paper: #ede7d9;      /* text */
+  --muted: #959cae;      /* secondary text */
+  --brass: #e3b55e;      /* controls accent: stage-lamp brass */
+  --brass-ink: #1d1508;  /* text on brass */
+  --f-display: "Noto Serif TC", "Songti TC", "PMingLiU", serif;
+  --f-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: dark;
+}
+html, body { background: var(--ink); color: var(--paper); }
+[hidden] { display: none !important; }
+body { font-family: var(--f-body); font-size: 15px; line-height: 1.55; margin: 0; }
+.wrap {
+  max-width: 1280px; margin: 0 auto; display: grid; gap: 14px;
+  padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; }
+h1 { font-family: var(--f-display); font-weight: 900; font-size: clamp(30px, 4.2vw, 44px); letter-spacing: .06em; margin: 0; line-height: 1.1; text-wrap: balance; }
+h1 small { font-family: var(--f-mono); font-weight: 400; font-size: 12px; letter-spacing: .14em; color: var(--muted); text-transform: uppercase; display: block; margin-bottom: 6px; }
+.tag { color: var(--muted); margin: 8px 0 0; max-width: 62ch; text-wrap: pretty; }
+
+.stage { position: relative; border-radius: 10px; overflow: hidden; background: var(--stage); border: 1px solid var(--line); }
+#main { display: block; width: 100%; height: clamp(300px, 56vh, 600px); touch-action: pan-y; cursor: grab; }
+#main.drag { cursor: grabbing; }
+.now { position: absolute; left: 14px; top: 10px; right: 14px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; pointer-events: none; }
+.now b { font-family: var(--f-display); font-weight: 700; font-size: 16px; letter-spacing: .03em; }
+.now span { font-family: var(--f-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.drop { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--stage) 80%, transparent); border: 2px dashed var(--brass); border-radius: 10px; font-size: 18px; color: var(--brass); pointer-events: none; }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.spacer { flex: 1 1 0; }
+.btn {
+  font: 500 14px/1 var(--f-body); color: var(--paper); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; padding: 9px 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; min-height: 38px;
+}
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--brass); color: var(--brass-ink); border-color: var(--brass); font-weight: 700; min-width: 104px; justify-content: center; }
+.btn svg { width: 14px; height: 14px; fill: currentColor; }
+button:focus-visible, select:focus-visible, input:focus-visible + span, .btn:focus-visible, label.btn:focus-within { outline: 2px solid var(--brass); outline-offset: 2px; }
+.clock { font-family: var(--f-mono); font-size: 14px; font-variant-numeric: tabular-nums; }
+.clock em { font-style: normal; color: var(--muted); }
+select { font: 14px var(--f-body); color: var(--paper); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 38px; max-width: 100%; }
+.field { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; min-width: 0; }
+.field output { font-family: var(--f-mono); color: var(--paper); font-size: 12px; min-width: 3.6em; font-variant-numeric: tabular-nums; }
+input[type=range] { accent-color: var(--brass); width: 120px; }
+
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg span { display: block; padding: 8px 12px; font-size: 13px; color: var(--muted); }
+.seg input:checked + span { background: color-mix(in srgb, var(--brass) 18%, var(--panel)); color: var(--paper); }
+.seg label + label span { border-left: 1px solid var(--line); }
+.seg-label { font-size: 12px; color: var(--muted); letter-spacing: .08em; }
+
+.voices { display: flex; flex-wrap: wrap; gap: 8px; }
+.voice { font: 13px var(--f-body); color: var(--paper); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px 5px 8px; display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
+.voice i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.voice small { font-family: var(--f-mono); color: var(--muted); font-size: 11px; }
+.voice[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding-block: 16px; padding-inline: 16px; display: grid; gap: 12px; min-width: 0; }
+.panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 20px; }
+h2 { font-family: var(--f-display); font-weight: 700; font-size: 20px; margin: 0; letter-spacing: .04em; }
+.panel-head p { margin: 0; color: var(--muted); font-size: 13px; max-width: 70ch; }
+#struct { display: block; width: 100%; cursor: pointer; touch-action: pan-y; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chips .lbl { font-size: 12px; color: var(--muted); letter-spacing: .08em; margin-right: 4px; }
+.chip { font: 500 13px var(--f-mono); color: var(--paper); background: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px 4px 6px; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.chip i { width: 18px; height: 18px; border-radius: 4px; display: inline-grid; place-items: center; font-style: normal; font-size: 11px; color: var(--brass-ink); font-weight: 500; }
+.chip small { color: var(--muted); font-size: 11px; }
+.chip[aria-pressed="true"] { border-color: var(--paper); }
+
+.guide { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 24px; color: var(--muted); font-size: 13px; }
+.guide div { min-width: 0; }
+.guide b { color: var(--paper); font-weight: 500; display: block; margin-bottom: 2px; }
+.status { font-size: 13px; color: var(--brass); min-height: 1.3em; margin: 0; }
+footer { color: var(--muted); font-size: 12px; }
+kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: var(--paper); }
+
+@media (max-width: 560px) {
+  #main { height: 48vh; }
+  input[type=range] { width: 92px; }
+  .btn.primary { min-width: 92px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><small>Score · Light · Structure</small>樂曲光譜</h1>
+      <p class="tag">將一首樂曲變成流動嘅光：每條光棒係一粒音，高低就係音高，長短就係時值。下面嘅結構圖將每個小節變成一格，相同嘅樂句會著同一隻色，一眼睇晒成首歌點樣重複、輪唱同發展。</p>
+    </div>
+  </header>
+
+  <div class="stage" id="stage">
+    <canvas id="main" aria-label="音樂動畫：音符隨時間由右向左流過中間嘅播放線"></canvas>
+    <div class="now"><b id="nowTitle">—</b><span id="nowInfo"></span></div>
+    <div class="drop" id="drop" hidden>放手就載入呢個 MIDI 檔</div>
+  </div>
+
+  <div class="bar">
+    <button class="btn primary" id="play" type="button"><svg viewBox="0 0 16 16" id="playIcon"><path d="M4 2.5v11l9-5.5z"/></svg><span id="playText">播放</span></button>
+    <button class="btn" id="restart" type="button" aria-label="返回開頭"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2.5v11L6 8z"/></svg></button>
+    <div class="clock" id="clock">0:00 <em>/ 0:00</em></div>
+    <div class="clock" id="meas"><em>第</em> 1 <em>/ 1 小節</em></div>
+    <span class="spacer"></span>
+    <select id="piece" aria-label="揀樂曲"></select>
+    <label class="btn" for="file"><svg viewBox="0 0 16 16"><path d="M7 1h2v8.2l2.6-2.6 1.4 1.4L8 13 3 8l1.4-1.4L7 9.2zM2 13h12v2H2z" transform="rotate(180 8 8)"/></svg>載入 MIDI 檔</label>
+    <input type="file" id="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
+  </div>
+
+  <div class="bar">
+    <span class="seg-label">顯示</span>
+    <div class="seg" role="radiogroup" aria-label="顯示方式">
+      <label><input type="radio" name="mode" value="bars" id="m-bars" checked><span>長條</span></label>
+      <label><input type="radio" name="mode" value="balls" id="m-balls"><span>圓點</span></label>
+      <label><input type="radio" name="mode" value="arcs" id="m-arcs"><span>弧線</span></label>
+    </div>
+    <span class="seg-label">顏色</span>
+    <div class="seg" role="radiogroup" aria-label="上色方式">
+      <label><input type="radio" name="color" value="voice" id="c-voice" checked><span>按聲部</span></label>
+      <label><input type="radio" name="color" value="motif" id="c-motif"><span>按樂句</span></label>
+    </div>
+    <label class="field">縮放 <input type="range" id="zoom" min="0" max="100" value="50"><output id="zoomOut">80px/s</output></label>
+    <label class="field">速度 <input type="range" id="speed" min="50" max="150" step="5" value="100"><output id="speedOut">1.00×</output></label>
+  </div>
+
+  <div class="voices" id="voices" aria-label="聲部（撳一下靜音或開返）"></div>
+  <p class="status" id="status" role="status"></p>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>樂句結構圖</h2>
+      <p>一行一個聲部，一格一個小節。同一個字母＝同一個樂句（就算移咗調都算，會加 ′）。有顏色＝喺曲入面出現多過一次；灰色＝只出現一次。撳任何一格就跳去嗰度。</p>
+    </div>
+    <canvas id="struct" aria-label="樂句結構圖"></canvas>
+    <div class="chips" id="motifs"></div>
+  </section>
+
+  <section class="guide" aria-label="點樣睇">
+    <div><b>光棒點樣讀</b>越高嘅音越喺上面。正在發聲嘅音會發光，已經彈過嘅會暗落去。</div>
+    <div><b>三種顯示</b>長條睇節奏同時值；圓點睇起音；弧線將同一聲部前後嘅音連埋，睇旋律嘅起伏。</div>
+    <div><b>樂句上色</b>轉做「按樂句」，主畫面都會用結構圖嘅顏色，輪唱同重複會即刻浮現。撳下面嘅樂句標籤可以單獨標示。</div>
+    <div><b>快捷鍵</b><kbd>空白鍵</kbd> 播放／暫停，<kbd>←</kbd> <kbd>→</kbd> 跳一個小節，喺畫面上拖曳可以前後捲動。</div>
+  </section>
+
+  <footer>任何標準 MIDI 檔（.mid）都可以拖入嚟睇。聲音由瀏覽器即時合成；檔案唔會上傳去任何地方。呢類「音樂動畫」可視化手法早由 Stephen Malinowski 嘅 Music Animation Machine 發揚光大，呢度係另外重新寫嘅版本。</footer>
+</div>
+
+<script>
+"use strict";
+/* ================================================================
+   Colours (HSL triples so we can brighten / dim on the fly)
+   ================================================================ */
+const VOICE_HSL = [[14,92,64],[44,90,60],[166,62,50],[212,88,66],[266,78,72],[334,80,68],[92,58,56],[28,60,66],[190,72,58],[300,55,68],[56,70,60],[240,60,72]];
+const MOTIF_HSL = [[352,78,64],[40,92,58],[152,58,50],[206,84,62],[272,66,70],[18,88,60],[178,64,48],[312,62,64],[62,72,54],[228,66,70],[122,46,56],[30,40,70],[196,40,60],[0,40,70]];
+const NEUTRAL = [228,10,46];
+const DRUM = [220,8,60];
+const hsl = (c, a = 1, dl = 0) => `hsla(${c[0]},${c[1]}%,${Math.max(0, Math.min(100, c[2] + dl))}%,${a})`;
+const MONO = getComputedStyle(document.documentElement).getPropertyValue('--f-mono');
+const STAGE = getComputedStyle(document.documentElement).getPropertyValue('--stage').trim() || '#07080e';
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const NOTE_NAMES = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+
+/* ================================================================
+   Standard MIDI File parser (format 0 / 1, PPQ timing)
+   ================================================================ */
+function parseMidi(buf) {
+  const d = new DataView(buf), N = buf.byteLength;
+  let p = 0;
+  const u8 = () => d.getUint8(p++);
+  const u16 = () => { const v = d.getUint16(p); p += 2; return v; };
+  const u32 = () => { const v = d.getUint32(p); p += 4; return v; };
+  const str = n => { let s = ''; for (let i = 0; i < n; i++) s += String.fromCharCode(d.getUint8(p + i)); p += n; return s; };
+  const vlq = () => { let v = 0, b, i = 0; do { b = u8(); v = (v << 7) | (b & 0x7f); } while ((b & 0x80) && ++i < 4); return v; };
+  const text = (s, l) => { try { return new TextDecoder('utf-8').decode(new Uint8Array(buf, s, l)).replace(/\0/g, '').trim(); } catch (e) { return ''; } };
+
+  if (N < 14 || str(4) !== 'MThd') throw new Error('呢個檔案唔係標準 MIDI 檔（開頭冇 MThd）。');
+  const hlen = u32(), format = u16(), ntr = u16(), div = u16();
+  p = 8 + hlen;
+  if (div & 0x8000) throw new Error('呢個 MIDI 檔用 SMPTE 時間格式，暫時未支援。');
+  const ppq = div || 480;
+  const tempos = [], timesigs = [], markers = [], tracks = [];
+  let title = '';
+
+  for (let t = 0; t < ntr && p + 8 <= N; t++) {
+    const id = str(4), len = u32(), end = Math.min(N, p + len);
+    if (id !== 'MTrk') { p = end; continue; }
+    let tick = 0, status = 0, name = '';
+    const open = new Map(), notes = [];
+    while (p < end) {
+      tick += vlq();
+      if (p >= end) break;
+      let b = u8();
+      if (b === 0xFF) {
+        const type = u8(), l = vlq(), s = p;
+        if (type === 0x51 && l >= 3) tempos.push({ tick, mpq: (d.getUint8(s) << 16) | (d.getUint8(s + 1) << 8) | d.getUint8(s + 2) });
+        else if (type === 0x58 && l >= 2) timesigs.push({ tick, num: d.getUint8(s), den: 1 << d.getUint8(s + 1) });
+        else if (type === 0x03 && !name) name = text(s, l);
+        else if ((type === 0x06 || type === 0x07) && l) markers.push({ tick, label: text(s, l) });
+        p = s + l;
+        continue;
+      }
+      if (b === 0xF0 || b === 0xF7) { p += vlq(); continue; }
+      if (b < 0x80) { if (!status) continue; p--; b = status; } else status = b;
+      const hi = b & 0xF0, ch = b & 0x0F;
+      if (hi === 0xC0 || hi === 0xD0) { u8(); continue; }
+      const a = u8(), v = u8();
+      if (hi === 0x90 && v > 0) {
+        const key = ch * 128 + a;
+        if (!open.has(key)) open.set(key, []);
+        open.get(key).push({ tick, v });
+      } else if (hi === 0x80 || hi === 0x90) {
+        const st = open.get(ch * 128 + a);
+        if (st && st.length) { const on = st.shift(); notes.push({ ch, p: a, v: on.v, k0: on.tick, k1: tick }); }
+      }
+    }
+    for (const [key, st] of open) for (const on of st) notes.push({ ch: key >> 7, p: key & 127, v: on.v, k0: on.tick, k1: tick });
+    if (t === 0 && name) title = name;
+    tracks.push({ name, notes });
+    p = end;
+  }
+
+  // Split into voices by track + channel.
+  const voices = [];
+  tracks.forEach((tr, ti) => {
+    const byCh = new Map();
+    for (const n of tr.notes) { if (!byCh.has(n.ch)) byCh.set(n.ch, []); byCh.get(n.ch).push(n); }
+    for (const [ch, notes] of byCh) {
+      const label = tr.name && !(format === 1 && ti === 0 && tr.name === title && tracks.length > 1) ? tr.name : '';
+      voices.push({ name: (label || `聲部 ${voices.length + 1}`) + (byCh.size > 1 ? ` · ${ch + 1} 聲道` : ''), drum: ch === 9, notes });
+    }
+  });
+  if (!voices.length) throw new Error('呢個 MIDI 檔入面搵唔到任何音符。');
+  return { title, ppq, tempos, timesigs, markers, voices };
+}
+
+/* ================================================================
+   Song model: tempo map, bars, per-voice notes in seconds
+   ================================================================ */
+function buildSong(raw) {
+  const ppq = raw.ppq;
+  const segs = [{ k: 0, t: 0, spk: 0.5 / ppq }];
+  for (const tp of raw.tempos.slice().sort((a, b) => a.tick - b.tick)) {
+    const last = segs[segs.length - 1], spk = tp.mpq / 1e6 / ppq;
+    if (tp.tick === last.k) last.spk = spk;
+    else segs.push({ k: tp.tick, t: last.t + (tp.tick - last.k) * last.spk, spk });
+  }
+  const tickToSec = k => {
+    let lo = 0, hi = segs.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (segs[m].k <= k) lo = m; else hi = m - 1; }
+    const s = segs[lo]; return s.t + (k - s.k) * s.spk;
+  };
+
+  let lastTick = 0, pMin = 127, pMax = 0;
+  const voices = raw.voices.map(v => {
+    const notes = v.notes.map(n => {
+      const k1 = Math.max(n.k1, n.k0 + Math.round(ppq / 16));
+      lastTick = Math.max(lastTick, k1);
+      pMin = Math.min(pMin, n.p); pMax = Math.max(pMax, n.p);
+      return { p: n.p, v: n.v, k0: n.k0, k1, t0: tickToSec(n.k0), t1: tickToSec(k1), cls: -1 };
+    }).sort((a, b) => a.k0 - b.k0 || a.p - b.p);
+    const mean = notes.reduce((s, n) => s + n.p, 0) / notes.length;
+    const maxDur = notes.reduce((s, n) => Math.max(s, n.t1 - n.t0), 0);
+    return { name: v.name, drum: !!v.drum, notes, mean, maxDur, muted: false };
+  }).filter(v => v.notes.length);
+  voices.sort((a, b) => (a.drum - b.drum) || (b.mean - a.mean));
+  let ci = 0;
+  voices.forEach(v => { v.hsl = v.drum ? DRUM : VOICE_HSL[ci++ % VOICE_HSL.length]; });
+
+  // Bars from the time-signature list.
+  const ts = raw.timesigs.length ? raw.timesigs.slice().sort((a, b) => a.tick - b.tick) : [{ tick: 0, num: 4, den: 4 }];
+  if (ts[0].tick > 0) ts.unshift({ tick: 0, num: 4, den: 4 });
+  const measures = [];
+  let k = 0;
+  while (k < lastTick - 1 || measures.length === 0) {
+    let cur = ts[0], next = null;
+    for (const s of ts) { if (s.tick <= k) cur = s; else { next = s; break; } }
+    const len = Math.max(1, Math.round(cur.num * ppq * 4 / cur.den));
+    measures.push({ k, t: tickToSec(k), num: cur.num, den: cur.den, len });
+    k = next && next.tick < k + len ? next.tick : k + len;
+    if (measures.length > 5000) break;
+  }
+  measures.forEach((m, i) => { m.kEnd = i + 1 < measures.length ? measures[i + 1].k : k; m.t1 = tickToSec(m.kEnd); m.len = m.kEnd - m.k; });
+
+  const measAt = tick => { let lo = 0, hi = measures.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (measures[m].k <= tick) lo = m; else hi = m - 1; } return lo; };
+  const sections = (raw.markers || []).filter(m => m.label).map(m => ({ m: measAt(m.tick), label: m.label }));
+
+  const song = {
+    title: raw.title || '未命名樂曲', ppq, voices, measures, sections, tickToSec,
+    pMin: Math.max(0, pMin - 2), pMax: Math.min(127, pMax + 2),
+    duration: tickToSec(k), bpm: Math.round(60 / (segs[0].spk * ppq)),
+  };
+  analyze(song);
+  return song;
+}
+
+/* ================================================================
+   Structure analysis: fingerprint every bar of every voice.
+   Same rhythm + same interval pattern = same motif class (letter).
+   Same class at a different pitch class = transposed (′).
+   ================================================================ */
+function letterOf(i) { let s = ''; i++; while (i > 0) { const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; }
+
+function analyze(song) {
+  const { measures, voices, ppq } = song;
+  const q = Math.max(1, Math.round(ppq / 12)); // 1/48 note grid, triplet friendly
+  const keys = voices.map(v => {
+    const row = new Array(measures.length).fill(null);
+    let i = 0;
+    for (let m = 0; m < measures.length; m++) {
+      const ms = measures[m].k, me = measures[m].kEnd, grp = [];
+      while (i < v.notes.length && v.notes[i].k0 < me) { if (v.notes[i].k0 >= ms) grp.push(v.notes[i]); i++; }
+      if (!grp.length) continue;
+      const base = grp[0].p;
+      const rel = grp.map(n => `${Math.round((n.k0 - ms) / q)}.${n.p - base}.${Math.round(Math.min(n.k1 - n.k0, me - ms) / q)}`).join(',') + '|' + Math.round((me - ms) / q);
+      row[m] = { rel, pc: ((base % 12) + 12) % 12, notes: grp };
+    }
+    return row;
+  });
+
+  const classes = [], byKey = new Map();
+  for (let m = 0; m < measures.length; m++) {
+    for (let vi = 0; vi < voices.length; vi++) {
+      const c = keys[vi][m];
+      if (!c) continue;
+      let cls = byKey.get(c.rel);
+      if (cls === undefined) { cls = classes.length; byKey.set(c.rel, cls); classes.push({ letter: letterOf(cls), pc: c.pc, count: 0, color: -1, first: m }); }
+      classes[cls].count++;
+      c.cls = cls; c.prime = c.pc !== classes[cls].pc;
+      for (const n of c.notes) n.cls = cls;
+    }
+  }
+  let ci = 0;
+  for (const c of classes) if (c.count >= 2) c.color = ci++;
+  song.classes = classes;
+  song.cells = keys;
+}
+const motifColor = cls => { const c = song.classes[cls]; return c && c.color >= 0 ? MOTIF_HSL[c.color % MOTIF_HSL.length] : NEUTRAL; };
+
+/* ================================================================
+   Built-in examples
+   ================================================================ */
+function demoRound() {
+  const B = 480;
+  const tune = [[60,1],[62,1],[64,1],[60,1], [60,1],[62,1],[64,1],[60,1],
+                [64,1],[65,1],[67,2], [64,1],[65,1],[67,2],
+                [67,.5],[69,.5],[67,.5],[65,.5],[64,1],[60,1], [67,.5],[69,.5],[67,.5],[65,.5],[64,1],[60,1],
+                [60,1],[55,1],[60,2], [60,1],[55,1],[60,2]];
+  const parts = [['第一部（女高音）', 12, 100], ['第二部（女中音）', 0, 92], ['第三部（男高音）', -12, 88], ['第四部（低音）', -24, 96]];
+  const voices = parts.map(([name, oct, vel], i) => {
+    const notes = []; let k = i * 8 * B;
+    for (let rep = 0; rep < 2; rep++) for (const [p, b] of tune) { notes.push({ p: p + oct, v: vel, k0: k, k1: k + Math.round(b * B * 0.9) }); k += b * B; }
+    return { name, notes };
+  });
+  return { title: '兩隻老虎（Frère Jacques）四部輪唱', ppq: B, tempos: [{ tick: 0, mpq: 600000 }], timesigs: [{ tick: 0, num: 4, den: 4 }],
+    markers: parts.map((p, i) => ({ tick: i * 8 * B, label: `第${'一二三四'[i]}部進入` })), voices };
+}
+
+function demoAABA() {
+  const B = 480, BAR = 4 * B;
+  const CH = { C: [36, [60,64,67,72]], Am: [45, [57,60,64,69]], F: [41, [53,57,60,65]], G: [43, [55,59,62,67]],
+               Dm: [38, [62,65,69,74]], Em: [40, [64,67,71,76]] };
+  const A1 = [[[76,1.5],[74,.5],[72,1],[79,1]], [[81,1.5],[79,.5],[76,2]], [[77,1],[81,1],[84,1],[81,1]], [[79,2],[74,1],[71,1]]];
+  const A2 = [A1[0], A1[1], A1[2], [[79,1],[77,1],[74,1],[71,1]]];
+  const Bm = [[[77,1],[76,.5],[74,.5],[81,2]], [[79,1],[77,.5],[76,.5],[74,2]], [[76,1],[79,1],[83,1],[79,1]], [[81,3],[79,1]]];
+  const A3 = [A1[0], A1[1], A1[2], [[79,1],[74,1],[77,1],[71,1]]];
+  const form = [['A', ['C','Am','F','G'], A1], ['A', ['C','Am','F','G'], A2], ['B', ['Dm','G','Em','Am'], Bm], ['A', ['C','Am','F','G'], A3]];
+  const mel = [], arp = [], bass = [], markers = [];
+  const ARP = [0, 2, 1, 2, 3, 2, 1, 2];
+  let bar = 0;
+  for (const [label, chords, melody] of form) {
+    markers.push({ tick: bar * BAR, label: `${label} 段` });
+    chords.forEach((c, i) => {
+      const k = (bar + i) * BAR, [root, tones] = CH[c];
+      let kk = k; for (const [p, b] of melody[i]) { mel.push({ p, v: 104, k0: kk, k1: kk + Math.round(b * B * 0.94) }); kk += b * B; }
+      ARP.forEach((ix, j) => arp.push({ p: tones[ix], v: 64, k0: k + j * B / 2, k1: k + j * B / 2 + B * 0.45 }));
+      bass.push({ p: root, v: 90, k0: k, k1: k + B * 1.9 }, { p: root + 7, v: 80, k0: k + 2 * B, k1: k + 2 * B + B * 1.9 });
+    });
+    bar += 4;
+  }
+  markers.push({ tick: bar * BAR, label: '尾聲' });
+  const k = bar * BAR;
+  mel.push({ p: 72, v: 96, k0: k, k1: k + 4 * B });
+  for (const p of CH.C[1]) arp.push({ p, v: 60, k0: k, k1: k + 4 * B });
+  bass.push({ p: 36, v: 90, k0: k, k1: k + 4 * B });
+  return { title: '原創小品《街燈》（AABA 曲式）', ppq: B, tempos: [{ tick: 0, mpq: 652174 }], timesigs: [{ tick: 0, num: 4, den: 4 }], markers,
+    voices: [{ name: '旋律', notes: mel }, { name: '琶音伴奏', notes: arp }, { name: '低音', notes: bass }] };
+}
+
+const PIECES = [{ id: 'round', label: '兩隻老虎・四部輪唱', make: demoRound }, { id: 'aaba', label: '原創小品《街燈》・AABA', make: demoAABA }];
+
+/* ================================================================
+   Audio: small Web Audio synth with a look-ahead scheduler
+   ================================================================ */
+let ac = null, master = null, voiceNodes = [];
+const live = new Set();
+const TYPES = ['triangle', 'square', 'triangle', 'sawtooth', 'sine'];
+
+function ensureAudio() {
+  if (!ac) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { setStatus('呢個瀏覽器唔支援 Web Audio，只可以睇唔可以聽。'); return false; }
+    ac = new AC();
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.ratio.value = 4;
+    master = ac.createGain(); master.gain.value = 0.9;
+    master.connect(comp).connect(ac.destination);
+  }
+  if (ac.state === 'suspended') ac.resume();
+  return true;
+}
+function buildVoiceNodes() {
+  if (!ac) return;
+  voiceNodes.forEach(n => n.out.disconnect());
+  const nv = song.voices.length;
+  voiceNodes = song.voices.map((v, i) => {
+    const type = TYPES[i % TYPES.length];
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = type === 'sawtooth' || type === 'square' ? 1800 : 3200;
+    const pan = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain();
+    if (pan.pan) pan.pan.value = nv > 1 ? (i / (nv - 1) - 0.5) * 0.8 : 0;
+    lp.connect(pan).connect(master);
+    const gainMul = (type === 'sawtooth' || type === 'square' ? 0.45 : 1) / Math.sqrt(Math.max(1, nv * 0.6));
+    return { in: lp, out: pan, type, gainMul };
+  });
+}
+function playNote(vi, n, when, dur) {
+  const vn = voiceNodes[vi]; if (!vn) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = vn.type; o.frequency.value = 440 * Math.pow(2, (n.p - 69) / 12);
+  const peak = (0.05 + 0.16 * n.v / 127) * vn.gainMul, end = when + Math.max(dur, 0.05);
+  g.gain.setValueAtTime(0, when);
+  g.gain.linearRampToValueAtTime(peak, when + 0.008);
+  g.gain.setTargetAtTime(peak * 0.55, when + 0.01, 0.15);
+  g.gain.setTargetAtTime(0, end, 0.05);
+  o.connect(g).connect(vn.in);
+  o.start(when); o.stop(end + 0.35);
+  live.add(o);
+  o.onended = () => { live.delete(o); g.disconnect(); };
+}
+function stopAll() { for (const o of live) { try { o.stop(); } catch (e) {} } live.clear(); }
+
+/* ================================================================
+   Transport
+   ================================================================ */
+let song = null, playing = false, pos = 0, rate = 1, startCtx = 0, startSong = 0, ptr = [];
+let intro = false, mode = 'bars', colorMode = 'voice', selMotif = -1, dirty = true;
+
+const songTime = () => playing && ac ? startSong + Math.max(0, ac.currentTime - startCtx) * rate : pos;
+const lb = (arr, t) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m].t0 < t) lo = m + 1; else hi = m; } return lo; };
+function resetPointers(t) { ptr = song.voices.map(v => lb(v.notes, t - 0.001)); }
+
+function play() {
+  if (!song || !ensureAudio()) return;
+  if (!voiceNodes.length) buildVoiceNodes();
+  if (pos >= song.duration - 0.05 || intro) pos = 0;
+  intro = false;
+  startCtx = ac.currentTime + 0.06; startSong = pos; playing = true;
+  resetPointers(pos); schedule(); updatePlayBtn(); dirty = true;
+}
+function pause() { pos = songTime(); playing = false; stopAll(); updatePlayBtn(); dirty = true; }
+function seek(t) {
+  intro = false;
+  pos = Math.max(0, Math.min(song.duration, t));
+  if (playing) { stopAll(); startCtx = ac.currentTime + 0.03; startSong = pos; resetPointers(pos); }
+  dirty = true;
+}
+function setRate(r) { if (playing) { pos = songTime(); startCtx = ac.currentTime; startSong = pos; } rate = r; }
+
+function schedule() {
+  if (!playing) return;
+  const now = songTime(), horizon = now + 0.25 * rate;
+  song.voices.forEach((v, vi) => {
+    let i = ptr[vi];
+    while (i < v.notes.length && v.notes[i].t0 < horizon) {
+      const n = v.notes[i];
+      if (!v.muted && !v.drum && n.t0 >= now - 0.06) {
+        const when = startCtx + (n.t0 - startSong) / rate;
+        playNote(vi, n, Math.max(when, ac.currentTime), (n.t1 - n.t0) / rate);
+      }
+      i++;
+    }
+    ptr[vi] = i;
+  });
+  if (now >= song.duration + 0.3) { playing = false; pos = song.duration; updatePlayBtn(); }
+}
+setInterval(schedule, 25);
+
+/* ================================================================
+   Drawing helpers
+   ================================================================ */
+function fit(c, cssH) {
+  if (cssH) c.style.height = cssH + 'px';
+  const r = c.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, W: r.width, H: r.height };
+}
+function rrect(ctx, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+const zoomPps = () => 20 * Math.pow(2, +zoomEl.value / 25);
+const fmt = s => { s = Math.max(0, s); const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; };
+function measureAtTime(t) {
+  const M = song.measures; let lo = 0, hi = M.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (M[m].t <= t) lo = m; else hi = m - 1; }
+  const mm = M[lo], span = mm.t1 - mm.t;
+  return lo + (span > 0 ? Math.max(0, Math.min(1, (t - mm.t) / span)) : 0);
+}
+function timeAtMeasure(x) {
+  const M = song.measures, m = Math.max(0, Math.min(M.length - 1, Math.floor(x)));
+  const f = Math.max(0, Math.min(1, x - m)); return M[m].t + f * (M[m].t1 - M[m].t);
+}
+
+/* ================================================================
+   Main stage
+   ================================================================ */
+const mainC = document.getElementById('main');
+function drawMain(t) {
+  const { ctx, W, H } = fit(mainC);
+  ctx.fillStyle = STAGE; ctx.fillRect(0, 0, W, H);
+  if (!song) return;
+  const pps = zoomPps(), px = Math.round(W * 0.3);
+  const tL = t - px / pps, tR = t + (W - px) / pps;
+  const top = 40, bot = 20, range = song.pMax - song.pMin + 1, lh = (H - top - bot) / range;
+  const yOf = p => top + (song.pMax - p) * lh;
+  const X = tt => px + (tt - t) * pps;
+
+  // octave guides
+  ctx.font = `10px ${MONO}`; ctx.textBaseline = 'alphabetic';
+  for (let p = Math.ceil(song.pMin / 12) * 12; p <= song.pMax; p += 12) {
+    const y = Math.round(yOf(p) + lh) + .5;
+    ctx.fillStyle = 'rgba(237,231,217,.045)'; ctx.fillRect(0, y, W, 1);
+    ctx.fillStyle = 'rgba(149,156,174,.55)'; ctx.fillText(`C${p / 12 - 1}`, 6, y - 3);
+  }
+  // bar lines + numbers
+  const M = song.measures, barPx = (M.length > 1 ? (M[1].t - M[0].t) : 2) * pps;
+  const every = barPx > 34 ? 1 : barPx > 14 ? 4 : barPx > 5 ? 8 : 16;
+  ctx.textAlign = 'center';
+  for (let m = Math.max(0, Math.floor(measureAtTime(Math.max(0, tL)))); m < M.length && M[m].t <= tR; m++) {
+    const x = Math.round(X(M[m].t)) + .5;
+    ctx.fillStyle = m % every === 0 ? 'rgba(237,231,217,.07)' : 'rgba(237,231,217,.025)';
+    ctx.fillRect(x, top - 6, 1, H - top - bot + 8);
+    if (m % every === 0) { ctx.fillStyle = 'rgba(149,156,174,.6)'; ctx.fillText(String(m + 1), x, H - 6); }
+  }
+  ctx.textAlign = 'left';
+
+  const glows = [];
+  song.voices.forEach(v => {
+    const vAlpha = v.muted ? 0.22 : 1;
+    const start = lb(v.notes, tL - v.maxDur - 0.01);
+    let anchor = null, last = null, groupT = -1;
+    for (let i = start; i < v.notes.length; i++) {
+      const n = v.notes[i];
+      if (n.t0 > tR + (mode === 'arcs' ? 2 : 0)) break;
+      const base = colorMode === 'motif' && !v.drum ? motifColor(n.cls) : v.hsl;
+      let a = vAlpha * (selMotif >= 0 && n.cls !== selMotif ? 0.16 : 1);
+      const active = n.t0 <= t && t < n.t1, past = n.t1 <= t;
+      const x0 = X(n.t0), x1 = X(n.t1), y = yOf(n.p), cy = y + lh / 2;
+      if (n.t0 !== groupT) { anchor = last; groupT = n.t0; }
+      last = n;
+      if (mode === 'bars') {
+        if (x1 < 0) continue;
+        const h = Math.max(2, lh * 0.84), yy = y + (lh - h) / 2;
+        rrect(ctx, x0, yy, Math.max(2, x1 - x0 - 1), h, Math.min(4, h / 2));
+        if (active) {
+          ctx.shadowColor = hsl(base, .9 * a, 6); ctx.shadowBlur = 16;
+          ctx.fillStyle = hsl(base, a, 22); ctx.fill(); ctx.shadowBlur = 0;
+          glows.push([cy, base, a]);
+        } else { ctx.fillStyle = hsl(base, (past ? 0.32 : 0.86) * a, past ? -10 : 0); ctx.fill(); }
+      } else if (mode === 'balls') {
+        if (x1 < -40) continue;
+        const r = Math.max(lh * 0.5, Math.min(lh * 2.2, Math.sqrt(n.t1 - n.t0) * lh * 1.15 + lh * 0.3, 26));
+        ctx.fillStyle = hsl(base, 0.16 * a); ctx.fillRect(x0, cy - 0.75, Math.max(0, x1 - x0), 1.5);
+        ctx.beginPath(); ctx.arc(x0, cy, r, 0, Math.PI * 2);
+        if (active) {
+          const prog = (t - n.t0) / (n.t1 - n.t0);
+          ctx.shadowColor = hsl(base, .9 * a, 6); ctx.shadowBlur = 18;
+          ctx.fillStyle = hsl(base, a, 20); ctx.fill(); ctx.shadowBlur = 0;
+          if (!REDUCED) { ctx.beginPath(); ctx.arc(x0, cy, r * (1 + prog * 1.2), 0, Math.PI * 2); ctx.strokeStyle = hsl(base, (1 - prog) * 0.7 * a, 14); ctx.lineWidth = 2; ctx.stroke(); }
+          glows.push([cy, base, a]);
+        } else if (past) { ctx.fillStyle = hsl(base, 0.34 * a, -10); ctx.fill(); }
+        else { ctx.fillStyle = hsl(base, 0.12 * a); ctx.fill(); ctx.strokeStyle = hsl(base, 0.9 * a); ctx.lineWidth = 1.5; ctx.stroke(); }
+      } else {
+        if (anchor && !v.drum) {
+          const ax = X(anchor.t0), ay = yOf(anchor.p) + lh / 2, dx = x0 - ax;
+          if (dx > 1.5 && x0 > -10 && ax < W + 10) {
+            const lift = Math.min(90, Math.max(8, dx * 0.38));
+            const now = anchor.t0 <= t && t < n.t0;
+            ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo((ax + x0) / 2, Math.min(ay, cy) - lift, x0, cy);
+            ctx.strokeStyle = hsl(base, (now ? 0.95 : n.t0 <= t ? 0.25 : 0.6) * a, now ? 14 : 0);
+            ctx.lineWidth = now ? 2.6 : 1.4; ctx.stroke();
+          }
+        }
+        if (x0 < -10 || x0 > W + 10) continue;
+        const r = Math.max(2.5, Math.min(7, lh * 0.38));
+        ctx.beginPath(); ctx.arc(x0, cy, active ? r * 1.7 : r, 0, Math.PI * 2);
+        if (active) { ctx.shadowColor = hsl(base, .9 * a, 6); ctx.shadowBlur = 16; ctx.fillStyle = hsl(base, a, 22); ctx.fill(); ctx.shadowBlur = 0; glows.push([cy, base, a]); }
+        else { ctx.fillStyle = hsl(base, (past ? 0.35 : 0.9) * a, past ? -10 : 0); ctx.fill(); }
+      }
+    }
+  });
+
+  // playhead + lit pitches
+  const grad = ctx.createLinearGradient(0, top, 0, H);
+  grad.addColorStop(0, 'rgba(237,231,217,.35)'); grad.addColorStop(1, 'rgba(237,231,217,.05)');
+  ctx.fillStyle = grad; ctx.fillRect(px, top - 6, 1, H - top);
+  for (const [cy, c, a] of glows) {
+    const g = ctx.createRadialGradient(px, cy, 0, px, cy, 14);
+    g.addColorStop(0, hsl(c, .9 * a, 26)); g.addColorStop(1, hsl(c, 0));
+    ctx.fillStyle = g; ctx.fillRect(px - 14, cy - 14, 28, 28);
+  }
+}
+
+/* ================================================================
+   Structure map
+   ================================================================ */
+const structC = document.getElementById('struct');
+let structGeo = null, stripes = null;
+function stripePattern(ctx) {
+  if (stripes) return stripes;
+  const c = document.createElement('canvas'); c.width = c.height = 6;
+  const x = c.getContext('2d'); x.strokeStyle = 'rgba(7,8,14,.45)'; x.lineWidth = 1.6;
+  x.beginPath(); x.moveTo(-1, 7); x.lineTo(7, -1); x.stroke();
+  stripes = ctx.createPattern(c, 'repeat'); return stripes;
+}
+function drawStruct(t) {
+  if (!song) return;
+  const narrow = structC.getBoundingClientRect().width < 560;
+  const rowH = song.voices.length > 10 ? 16 : 24, gap = 3, labelW = narrow ? 70 : 128;
+  const secH = song.sections.length ? 20 : 0, rulerH = 18;
+  const H = secH + rulerH + song.voices.length * (rowH + gap) + 4;
+  const { ctx, W } = fit(structC, H);
+  ctx.clearRect(0, 0, W, H);
+  const M = song.measures, cw = (W - labelW) / M.length, y0 = secH + rulerH;
+  structGeo = { labelW, cw, y0, rowH, gap };
+  const pat = stripePattern(ctx);
+
+  // section markers
+  ctx.font = `500 11px ${getComputedStyle(document.body).fontFamily}`; ctx.textBaseline = 'middle';
+  let lastEnd = -1;
+  for (const s of song.sections) {
+    const x = labelW + s.m * cw;
+    ctx.fillStyle = 'rgba(227,181,94,.8)'; ctx.fillRect(Math.round(x) + .5, 2, 1, H - 4);
+    const w = ctx.measureText(s.label).width;
+    if (x + 4 > lastEnd && x + 4 + w < W) { ctx.fillStyle = 'rgba(227,181,94,.95)'; ctx.fillText(s.label, x + 5, secH / 2 + 1); lastEnd = x + 4 + w + 8; }
+  }
+  // ruler
+  ctx.font = `10px ${MONO}`; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(149,156,174,.8)';
+  const step = [1, 2, 4, 5, 8, 10, 16, 20, 25, 50, 100, 200].find(s => s * cw >= 26) || 500;
+  for (let m = 0; m < M.length; m += step) ctx.fillText(String(m + 1), labelW + (m + 0.5) * cw, secH + rulerH / 2);
+  ctx.textAlign = 'left';
+
+  song.voices.forEach((v, vi) => {
+    const y = y0 + vi * (rowH + gap), dim = v.muted ? 0.35 : 1;
+    ctx.fillStyle = hsl(v.hsl, dim); rrect(ctx, 0, y + rowH / 2 - 5, 10, 10, 2.5); ctx.fill();
+    ctx.font = `12px ${getComputedStyle(document.body).fontFamily}`; ctx.fillStyle = `rgba(237,231,217,${0.9 * dim})`;
+    let name = v.name; while (name.length > 1 && ctx.measureText(name).width > labelW - 22) name = name.slice(0, -1);
+    if (name !== v.name) name = name.slice(0, -1) + '…';
+    ctx.fillText(name, 16, y + rowH / 2 + 1);
+    ctx.fillStyle = 'rgba(237,231,217,.03)'; ctx.fillRect(labelW, y, W - labelW, rowH);
+    const row = song.cells[vi];
+    for (let m = 0; m < M.length; m++) {
+      const c = row[m]; if (!c) continue;
+      const x = labelW + m * cw, w = Math.max(1, cw - (cw > 4 ? 1.5 : 0));
+      const cl = song.classes[c.cls], col = v.drum ? DRUM : motifColor(c.cls);
+      const a = dim * (selMotif >= 0 && c.cls !== selMotif ? 0.18 : 1) * (cl.color >= 0 ? 0.92 : 0.55);
+      ctx.fillStyle = hsl(col, a); rrect(ctx, x, y, w, rowH, Math.min(3, w / 3)); ctx.fill();
+      if (c.prime && cw > 5) { ctx.fillStyle = pat; ctx.fill(); }
+      if (cw >= 15 && rowH >= 16) {
+        ctx.font = `500 ${cw >= 22 ? 11 : 9}px ${MONO}`; ctx.textAlign = 'center';
+        ctx.fillStyle = cl.color >= 0 ? `rgba(16,12,8,${0.85 * dim})` : `rgba(237,231,217,${0.75 * dim})`;
+        ctx.fillText(cl.letter + (c.prime ? '′' : ''), x + w / 2, y + rowH / 2 + 1); ctx.textAlign = 'left';
+      }
+    }
+  });
+
+  // visible window + playhead
+  const pps = zoomPps(), mw = mainC.getBoundingClientRect().width, px = mw * 0.3;
+  const a = labelW + measureAtTime(Math.max(0, t - px / pps)) * cw, b = labelW + measureAtTime(Math.min(song.duration, t + (mw - px) / pps)) * cw;
+  ctx.fillStyle = 'rgba(237,231,217,.06)'; ctx.fillRect(a, y0 - 3, Math.max(2, b - a), H - y0);
+  const x = labelW + measureAtTime(t) * cw;
+  ctx.fillStyle = 'rgba(237,231,217,.95)'; ctx.fillRect(Math.round(x) - 1, secH + 2, 2, H - secH - 2);
+}
+
+/* ================================================================
+   UI wiring
+   ================================================================ */
+const $ = id => document.getElementById(id);
+const zoomEl = $('zoom'), speedEl = $('speed'), pieceEl = $('piece');
+function setStatus(s) { $('status').textContent = s; }
+function updatePlayBtn() {
+  $('playText').textContent = playing ? '暫停' : '播放';
+  $('playIcon').innerHTML = playing ? '<path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/>' : '<path d="M4 2.5v11l9-5.5z"/>';
+}
+function renderVoices() {
+  const box = $('voices'); box.textContent = '';
+  song.voices.forEach((v, vi) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'voice'; b.setAttribute('aria-pressed', String(!v.muted));
+    const sw = document.createElement('i'); sw.style.background = hsl(v.hsl);
+    const nm = document.createElement('span'); nm.textContent = v.name;
+    const ct = document.createElement('small'); ct.textContent = `${v.notes.length} 粒音${v.drum ? '・敲擊' : ''}`;
+    b.append(sw, nm, ct);
+    b.title = '撳一下靜音／開返呢個聲部';
+    b.onclick = () => toggleMute(vi);
+    box.append(b);
+  });
+}
+function toggleMute(vi) {
+  const v = song.voices[vi]; v.muted = !v.muted;
+  $('voices').children[vi]?.setAttribute('aria-pressed', String(!v.muted));
+  dirty = true;
+}
+function renderMotifs() {
+  const box = $('motifs'); box.textContent = '';
+  const rep = song.classes.map((c, i) => ({ c, i })).filter(o => o.c.color >= 0).sort((a, b) => b.c.count - a.c.count).slice(0, 10);
+  const lbl = document.createElement('span'); lbl.className = 'lbl';
+  lbl.textContent = rep.length ? '重複最多嘅樂句' : '呢首曲搵唔到逐小節完全重複嘅樂句';
+  box.append(lbl);
+  for (const { c, i } of rep) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.setAttribute('aria-pressed', String(selMotif === i));
+    const sw = document.createElement('i'); sw.style.background = hsl(motifColor(i)); sw.textContent = c.letter.length <= 2 ? c.letter : '';
+    const tx = document.createElement('span'); tx.textContent = c.letter;
+    const ct = document.createElement('small'); ct.textContent = `×${c.count}・首次第 ${c.first + 1} 小節`;
+    b.append(sw, tx, ct);
+    b.onclick = () => { selMotif = selMotif === i ? -1 : i; renderMotifs(); dirty = true; };
+    box.append(b);
+  }
+}
+function loadSong(raw, label) {
+  if (playing) pause();
+  song = buildSong(raw); pos = 0; intro = false; selMotif = -1; stripes = null;
+  if (ac) buildVoiceNodes(); else voiceNodes = [];
+  $('nowTitle').textContent = song.title;
+  const ts = song.measures[0];
+  $('nowInfo').textContent = `${ts.num}/${ts.den} 拍・♩＝${song.bpm}・${song.voices.length} 個聲部・${song.measures.length} 小節`;
+  renderVoices(); renderMotifs(); updatePlayBtn();
+  setStatus(label ? `已載入「${label}」` : '');
+  dirty = true;
+}
+
+PIECES.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.label; pieceEl.append(o); });
+pieceEl.onchange = () => {
+  const p = PIECES.find(x => x.id === pieceEl.value);
+  if (p) loadSong(p.make());
+  else if (userRaw) loadSong(userRaw.raw);
+};
+let userRaw = null;
+async function loadFile(f) {
+  if (!f) return;
+  try {
+    const raw = parseMidi(await f.arrayBuffer());
+    if (!raw.title) raw.title = f.name.replace(/\.(mid|midi)$/i, '');
+    userRaw = { raw, name: f.name };
+    let o = pieceEl.querySelector('option[value="user"]');
+    if (!o) { o = document.createElement('option'); o.value = 'user'; pieceEl.append(o); }
+    o.textContent = `你嘅檔案：${f.name}`; pieceEl.value = 'user';
+    loadSong(raw, f.name);
+  } catch (e) { setStatus(`讀唔到「${f.name}」：${e.message || e}`); }
+}
+$('file').onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; };
+const stage = $('stage'), drop = $('drop');
+let dragDepth = 0;
+addEventListener('dragenter', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { dragDepth++; drop.hidden = false; } });
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; drop.hidden = true; } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; drop.hidden = true; const f = e.dataTransfer?.files?.[0]; if (f) loadFile(f); });
+
+$('play').onclick = () => (playing ? pause() : play());
+$('restart').onclick = () => seek(0);
+document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => { mode = r.value; dirty = true; });
+document.querySelectorAll('input[name=color]').forEach(r => r.onchange = () => { colorMode = r.value; dirty = true; });
+zoomEl.oninput = () => { $('zoomOut').textContent = `${Math.round(zoomPps())}px/s`; dirty = true; };
+speedEl.oninput = () => { const r = +speedEl.value / 100; $('speedOut').textContent = r.toFixed(2) + '×'; setRate(r); };
+
+// Drag on the stage to scrub.
+let drag = null;
+mainC.addEventListener('pointerdown', e => { if (!song) return; drag = { x: e.clientX, t: songTime(), id: e.pointerId }; mainC.setPointerCapture(e.pointerId); mainC.classList.add('drag'); });
+mainC.addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id) seek(drag.t - (e.clientX - drag.x) / zoomPps()); });
+const endDrag = () => { drag = null; mainC.classList.remove('drag'); };
+mainC.addEventListener('pointerup', endDrag); mainC.addEventListener('pointercancel', endDrag);
+
+// Click / drag on the structure map to jump; click a voice name to mute it.
+let sdrag = false;
+function structPick(e, first) {
+  if (!song || !structGeo) return;
+  const r = structC.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, g = structGeo;
+  if (x < g.labelW) {
+    if (!first) return;
+    const vi = Math.floor((y - g.y0) / (g.rowH + g.gap));
+    if (vi >= 0 && vi < song.voices.length) toggleMute(vi);
+    return;
+  }
+  sdrag = true;
+  seek(timeAtMeasure((x - g.labelW) / g.cw));
+}
+structC.addEventListener('pointerdown', e => { structPick(e, true); if (sdrag) structC.setPointerCapture(e.pointerId); });
+structC.addEventListener('pointermove', e => { if (sdrag) structPick(e, false); });
+structC.addEventListener('pointerup', () => { sdrag = false; });
+structC.addEventListener('pointercancel', () => { sdrag = false; });
+
+addEventListener('keydown', e => {
+  if (!song || e.target.closest?.('input[type=range], select, textarea') || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.code === 'Space' && !e.target.closest?.('button')) { e.preventDefault(); playing ? pause() : play(); }
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    if (e.target.closest?.('.seg')) return;
+    e.preventDefault();
+    const m = Math.floor(measureAtTime(songTime()) + 1e-6) + (e.key === 'ArrowRight' ? 1 : -1);
+    seek(timeAtMeasure(Math.max(0, Math.min(song.measures.length - 1, m))));
+  } else if (e.key === 'Home') seek(0);
+});
+
+/* ================================================================
+   Frame loop
+   ================================================================ */
+let lastClock = '';
+function frame() {
+  if (song && (playing || dirty)) {
+    const t = songTime();
+    drawMain(t); drawStruct(t);
+    const clock = `${fmt(t)}|${fmt(song.duration)}|${Math.min(song.measures.length, Math.floor(measureAtTime(t)) + 1)}|${song.measures.length}`;
+    if (clock !== lastClock) {
+      lastClock = clock; const [a, b, m, n] = clock.split('|');
+      $('clock').innerHTML = `${a} <em>/ ${b}</em>`;
+      $('meas').innerHTML = `<em>第</em> ${m} <em>/ ${n} 小節</em>`;
+    }
+    dirty = false;
+  }
+  requestAnimationFrame(frame);
+}
+new ResizeObserver(() => { dirty = true; }).observe(stage);
+document.fonts?.ready.then(() => { dirty = true; });
+
+loadSong(PIECES[0].make());
+// Open on a moment where every voice of the round is sounding, so the first frame shows the idea.
+// The first press of Play still starts from bar 1.
+pos = timeAtMeasure(6.5); intro = true; dirty = true;
+requestAnimationFrame(frame);
+</script>
+<!-- ARTIFACT-END -->
+</body>
+</html>
