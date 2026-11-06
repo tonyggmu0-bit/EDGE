@@ -8,7 +8,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Music&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700;900&display=swap">
 <style>
 /* Layout: a dark concert stage. The wide "stage" canvas plays the music as light; below it sits
    the structure map, read like a printed concert programme: one row per voice, one cell per bar. */
@@ -110,7 +110,7 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line)
   <header>
     <div>
       <h1><small>Score · Light · Structure</small>樂曲光譜</h1>
-      <p class="tag">將一首樂曲變成流動嘅光：每條光棒係一粒音，高低就係音高，長短就係時值。下面嘅結構圖將每個小節變成一格，相同嘅樂句會著同一隻色，一眼睇晒成首歌點樣重複、輪唱同發展。</p>
+      <p class="tag">將一首樂曲變成流動嘅光：可以睇住彈到邊、亮到邊嘅動態樂譜，又可以轉做光棒、圓點、弧線。下面嘅結構圖將每個小節變成一格，相同嘅樂句會著同一隻色，一眼睇晒成首歌點樣重複、輪唱同發展。</p>
     </div>
   </header>
 
@@ -134,7 +134,8 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line)
   <div class="bar">
     <span class="seg-label">顯示</span>
     <div class="seg" role="radiogroup" aria-label="顯示方式">
-      <label><input type="radio" name="mode" value="bars" id="m-bars" checked><span>長條</span></label>
+      <label><input type="radio" name="mode" value="score" id="m-score" checked><span>動態樂譜</span></label>
+      <label><input type="radio" name="mode" value="bars" id="m-bars"><span>長條</span></label>
       <label><input type="radio" name="mode" value="balls" id="m-balls"><span>圓點</span></label>
       <label><input type="radio" name="mode" value="arcs" id="m-arcs"><span>弧線</span></label>
     </div>
@@ -161,7 +162,7 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line)
 
   <section class="guide" aria-label="點樣睇">
     <div><b>光棒點樣讀</b>越高嘅音越喺上面。正在發聲嘅音會發光，已經彈過嘅會暗落去。</div>
-    <div><b>三種顯示</b>長條睇節奏同時值；圓點睇起音；弧線將同一聲部前後嘅音連埋，睇旋律嘅起伏。</div>
+    <div><b>四種顯示</b>動態樂譜將 MIDI 自動寫成鋼琴大譜表，彈到嘅音符會發光；長條睇節奏同時值；圓點睇起音；弧線將同一聲部前後嘅音連埋，睇旋律起伏。</div>
     <div><b>樂句上色</b>轉做「按樂句」，主畫面都會用結構圖嘅顏色，輪唱同重複會即刻浮現。撳下面嘅樂句標籤可以單獨標示。</div>
     <div><b>快捷鍵</b><kbd>空白鍵</kbd> 播放／暫停，<kbd>←</kbd> <kbd>→</kbd> 跳一個小節，喺畫面上拖曳可以前後捲動。</div>
   </section>
@@ -202,7 +203,7 @@ function parseMidi(buf) {
   p = 8 + hlen;
   if (div & 0x8000) throw new Error('呢個 MIDI 檔用 SMPTE 時間格式，暫時未支援。');
   const ppq = div || 480;
-  const tempos = [], timesigs = [], markers = [], tracks = [];
+  const tempos = [], timesigs = [], markers = [], tracks = [], keysigs = [];
   let title = '';
 
   for (let t = 0; t < ntr && p + 8 <= N; t++) {
@@ -217,6 +218,7 @@ function parseMidi(buf) {
       if (b === 0xFF) {
         const type = u8(), l = vlq(), s = p;
         if (type === 0x51 && l >= 3) tempos.push({ tick, mpq: (d.getUint8(s) << 16) | (d.getUint8(s + 1) << 8) | d.getUint8(s + 2) });
+        else if (type === 0x59 && l >= 1) keysigs.push({ tick, sf: (d.getUint8(s) << 24) >> 24 });
         else if (type === 0x58 && l >= 2) timesigs.push({ tick, num: d.getUint8(s), den: 1 << d.getUint8(s + 1) });
         else if (type === 0x03 && !name) name = text(s, l);
         else if ((type === 0x06 || type === 0x07) && l) markers.push({ tick, label: text(s, l) });
@@ -254,7 +256,8 @@ function parseMidi(buf) {
     }
   });
   if (!voices.length) throw new Error('呢個 MIDI 檔入面搵唔到任何音符。');
-  return { title, ppq, tempos, timesigs, markers, voices };
+  keysigs.sort((a, b) => a.tick - b.tick);
+  return { title, ppq, tempos, timesigs, markers, voices, keyFifths: keysigs.length ? Math.max(-7, Math.min(7, keysigs[0].sf)) : null };
 }
 
 /* ================================================================
@@ -313,7 +316,9 @@ function buildSong(raw) {
     pMin: Math.max(0, pMin - 2), pMax: Math.min(127, pMax + 2),
     duration: tickToSec(k), bpm: Math.round(60 / (segs[0].spk * ppq)),
   };
+  song.keyFifths = raw.keyFifths != null ? raw.keyFifths : null;
   analyze(song);
+  buildScore(song);
   return song;
 }
 
@@ -466,7 +471,7 @@ function stopAll() { for (const o of live) { try { o.stop(); } catch (e) {} } li
    Transport
    ================================================================ */
 let song = null, playing = false, pos = 0, rate = 1, startCtx = 0, startSong = 0, ptr = [];
-let intro = false, mode = 'bars', colorMode = 'voice', selMotif = -1, dirty = true;
+let intro = false, mode = 'score', colorMode = 'voice', selMotif = -1, dirty = true;
 
 const songTime = () => playing && ac ? startSong + Math.max(0, ac.currentTime - startCtx) * rate : pos;
 const lb = (arr, t) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m].t0 < t) lo = m + 1; else hi = m; } return lo; };
@@ -525,6 +530,9 @@ function rrect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 const zoomPps = () => 20 * Math.pow(2, +zoomEl.value / 25);
+// Sheet music needs room between noteheads, so it never packs notes tighter than they can be read.
+const playX = W => mode === 'score' && song ? Math.round(Math.max(W * 0.3, staffMetrics(mainC.clientHeight).s * (6.6 + Math.abs(song.fifths) * 0.95) + 64)) : Math.round(W * 0.3);
+const viewPps = () => mode === 'score' && song ? Math.max(zoomPps(), staffMetrics(mainC.clientHeight).hw * 2.1 / song.minGap) : zoomPps();
 const fmt = s => { s = Math.max(0, s); const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; };
 function measureAtTime(t) {
   const M = song.measures; let lo = 0, hi = M.length - 1;
@@ -538,6 +546,327 @@ function timeAtMeasure(x) {
 }
 
 /* ================================================================
+   Animated sheet music: spell MIDI notes onto a grand staff
+   (treble + bass), with key signature, accidentals, stems, flags,
+   beams and dots. Laid out in proportional time so it stays in sync.
+   ================================================================ */
+const LETTER_SHARP = [0,0,1,1,2,3,3,4,4,5,5,6], LETTER_FLAT = [0,1,1,2,2,3,4,4,5,5,6,6];
+const BLACK = [0,1,0,1,0,0,1,0,1,0,1,0];
+const SHARP_ORDER = [6,1,8,3,10], FLAT_ORDER = [10,3,8,1,6];
+const SHARP_LETTERS = [3,0,4,1,5,2,6], FLAT_LETTERS = [6,2,5,1,4,0,3];
+const MAJOR = [0,2,4,5,7,9,11];
+const TONIC_FIFTHS = { 0: 0, 7: 1, 2: 2, 9: 3, 4: 4, 11: 5, 6: 6, 5: -1, 10: -2, 3: -3, 8: -4, 1: -5 };
+const MUSIC_FONT = '"Noto Music", "Bravura Text", "Segoe UI Symbol", serif';
+
+function estimateFifths(song) {
+  const w = new Array(12).fill(0);
+  for (const v of song.voices) if (!v.drum) for (const n of v.notes) w[n.p % 12] += n.k1 - n.k0;
+  let best = 0, bestScore = -Infinity;
+  const total = w.reduce((a, b) => a + b, 0) || 1;
+  for (let k = 0; k < 12; k++) {
+    // fit to the scale, a little weight on tonic and dominant, and prefer simpler signatures on ties
+    const sc = MAJOR.reduce((s, d) => s + w[(k + d) % 12], 0) + w[k] * 0.1 + w[(k + 7) % 12] * 0.05 - Math.abs(TONIC_FIFTHS[k]) * total * 0.03;
+    if (sc > bestScore) { bestScore = sc; best = k; }
+  }
+  return TONIC_FIFTHS[best];
+}
+function spell(p, fifths) {
+  const pc = p % 12, oct = Math.floor(p / 12) - 1;
+  let useSharp;
+  if (!BLACK[pc]) useSharp = true;
+  else if (fifths >= 0) useSharp = SHARP_ORDER.slice(0, Math.min(5, fifths + 3)).includes(pc);
+  else useSharp = !FLAT_ORDER.slice(0, Math.min(5, -fifths + 1)).includes(pc);
+  const letter = (useSharp ? LETTER_SHARP : LETTER_FLAT)[pc];
+  const acc = BLACK[pc] ? (useSharp ? 1 : -1) : 0;
+  return { step: oct * 7 + letter, letter, acc };
+}
+function noteValue(beats) {
+  const table = [[3.5, 4], [2.75, 3], [1.75, 2], [1.25, 1.5], [0.875, 1], [0.625, 0.75], [0.375, 0.5], [0.1875, 0.25], [0, 0.125]];
+  for (const [min, v] of table) if (beats >= min) return v;
+  return 0.125;
+}
+
+function buildScore(song) {
+  const fifths = song.keyFifths != null ? song.keyFifths : estimateFifths(song);
+  song.fifths = fifths;
+  const sigAcc = new Array(7).fill(0);
+  if (fifths > 0) SHARP_LETTERS.slice(0, fifths).forEach(l => sigAcc[l] = 1);
+  if (fifths < 0) FLAT_LETTERS.slice(0, -fifths).forEach(l => sigAcc[l] = -1);
+  song.sigAcc = sigAcc;
+  const ppq = song.ppq, M = song.measures;
+  const measAt = k => { let lo = 0, hi = M.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (M[m].k <= k) lo = m; else hi = m - 1; } return lo; };
+
+  // Which staff each voice mostly lives on, and how stems are shared.
+  const staffOf = (v, p) => v.mean >= 60 ? (p < 53 ? 1 : 0) : (p > 67 ? 0 : 1);
+  const perStaff = [[], []];
+  song.voices.forEach(v => { if (!v.drum) perStaff[v.mean >= 60 ? 0 : 1].push(v); });
+  song.voices.forEach(v => { v.stemPolicy = ['auto', 'auto']; });
+  perStaff.forEach((list, st) => {
+    if (list.length < 2) return;
+    list.sort((a, b) => b.mean - a.mean);
+    list[0].stemPolicy[st] = 'up';
+    list[list.length - 1].stemPolicy[st] = 'down';
+  });
+
+  const all = [], gaps = [];
+  song.voices.forEach(v => {
+    v.events = [];
+    if (v.drum) return;
+    const groups = [];
+    for (const n of v.notes) { const g = groups[groups.length - 1]; if (g && g.k0 === n.k0) g.notes.push(n); else groups.push({ k0: n.k0, t0: n.t0, notes: [n] }); }
+    groups.forEach((g, gi) => {
+      const next = groups[gi + 1];
+      if (next) gaps.push(next.t0 - g.t0);
+      const mi = measAt(g.k0), mEnd = M[mi].kEnd;
+      for (const st of [0, 1]) {
+        const ns = g.notes.filter(n => staffOf(v, n.p) === st);
+        if (!ns.length) continue;
+        const actual = Math.max(...ns.map(n => n.k1 - n.k0));
+        const gap = next ? next.k0 - g.k0 : Infinity;
+        let nominal = gap < Infinity && actual > gap * 0.55 && actual < gap * 1.6 ? gap : actual;
+        nominal = Math.min(nominal, mEnd - g.k0);
+        const value = noteValue(nominal / ppq);
+        const notes = ns.map(n => ({ n, ...spell(n.p, fifths), show: null, dx: 0 })).sort((a, b) => a.step - b.step);
+        const ev = { v, k0: g.k0, t0: g.t0, staff: st, notes, value, m: mi,
+          filled: value < 2, stem: value < 4, dot: value === 3 || value === 1.5 || value === 0.75,
+          flags: value < 0.25 ? 3 : value < 0.5 ? 2 : value < 1 ? 1 : 0, beam: null, up: true };
+        const mid = st === 0 ? 34 : 22, avg = notes.reduce((s, x) => s + x.step, 0) / notes.length;
+        const pol = v.stemPolicy[st];
+        ev.up = pol === 'up' ? true : pol === 'down' ? false : avg < mid;
+        v.events.push(ev); all.push(ev);
+      }
+    });
+    // Beam runs of flagged notes inside one beat.
+    for (const st of [0, 1]) {
+      const evs = v.events.filter(e => e.staff === st);
+      let run = [];
+      const flush = () => {
+        if (run.length >= 2) {
+          const b = { evs: run, frame: -1 };
+          const pol = v.stemPolicy[st];
+          const mid = st === 0 ? 34 : 22;
+          const avg = run.reduce((s, e) => s + e.notes.reduce((a, x) => a + x.step, 0) / e.notes.length, 0) / run.length;
+          const up = pol === 'up' ? true : pol === 'down' ? false : avg < mid;
+          run.forEach(e => { e.beam = b; e.up = up; });
+        }
+        run = [];
+      };
+      for (const e of evs) {
+        const mm = M[e.m], beatLen = mm.den === 8 && mm.num % 3 === 0 ? ppq * 1.5 : mm.den === 2 ? ppq * 2 : ppq;
+        const beat = Math.floor((e.k0 - mm.k) / beatLen + 1e-6);
+        e.beatKey = e.m * 1000 + beat;
+        const prev = run[run.length - 1];
+        if (e.flags > 0 && prev && prev.beatKey === e.beatKey && e.k0 - prev.k0 <= prev.value * ppq * 1.05) run.push(e);
+        else { flush(); if (e.flags > 0) run.push(e); }
+      }
+      flush();
+    }
+    // Seconds: shift a notehead sideways when it sits a step from its neighbour.
+    for (const e of v.events) for (let i = 1; i < e.notes.length; i++) {
+      if (e.notes[i].step - e.notes[i - 1].step === 1 && !e.notes[i - 1].dx) e.notes[i].dx = e.up ? 1 : -1;
+    }
+  });
+
+  // Accidentals: key signature, then reset at every bar line.
+  all.sort((a, b) => a.k0 - b.k0);
+  let curM = -1, state = new Map();
+  for (const e of all) {
+    if (e.m !== curM) { curM = e.m; state = new Map(); }
+    for (const x of e.notes) {
+      const key = e.staff * 1000 + x.step, cur = state.has(key) ? state.get(key) : sigAcc[x.letter];
+      if (x.acc !== cur) { x.show = x.acc; state.set(key, x.acc); }
+    }
+  }
+  gaps.sort((a, b) => a - b);
+  song.minGap = Math.max(0.06, gaps.length ? gaps[Math.floor(gaps.length * 0.2)] : 0.5);
+}
+
+const staffMetrics = H => { const s = Math.max(6, Math.min(13, H / 26)), mid = H / 2 + 8; return { s, yT: mid - 5 * s, yB: mid + 5 * s, hw: s * 1.3 }; };
+const stepY = (g, st, step) => st === 0 ? g.yT - (step - 34) * g.s / 2 : g.yB - (step - 22) * g.s / 2;
+const lbEv = (arr, t) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m].t0 < t) lo = m + 1; else hi = m; } return lo; };
+let scoreFrame = 0;
+
+function drawScore(ctx, W, H, t, pps, px) {
+  const g = staffMetrics(H), s = g.s, hw = g.hw, X = tt => px + (tt - t) * pps;
+  const tL = t - px / pps, tR = t + (W - px) / pps;
+  scoreFrame++;
+  // smoky vignette, like a lit page in a dark room
+  const vg = ctx.createRadialGradient(W * 0.45, H * 0.5, H * 0.1, W * 0.45, H * 0.5, Math.max(W, H) * 0.7);
+  vg.addColorStop(0, 'rgba(92,82,96,.30)'); vg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+
+  const INK = a => `rgba(240,236,226,${a})`;
+  const staffLines = (x0, x1) => {
+    ctx.fillStyle = INK(.72);
+    for (const y0 of [g.yT, g.yB]) for (let i = -2; i <= 2; i++) ctx.fillRect(x0, Math.round(y0 + i * s) - 0.5, x1 - x0, 1.1);
+  };
+  staffLines(0, W);
+  const top = g.yT - 2 * s, bot = g.yB + 2 * s;
+
+  // everything that scrolls is clipped to the right of the fixed system start
+  const ks = Math.abs(song.fifths), hdr = s * (4.2 + ks * 0.95 + 2.4);
+  ctx.save(); ctx.beginPath(); ctx.rect(hdr, 0, W - hdr, H); ctx.clip();
+  // bar lines + numbers
+  const M = song.measures;
+  ctx.font = `10px ${MONO}`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  for (let m = Math.max(0, Math.floor(measureAtTime(Math.max(0, tL)))); m < M.length && M[m].t <= tR; m++) {
+    const x = Math.round(X(M[m].t) - hw * 0.9) + .5;
+    ctx.fillStyle = INK(.7); ctx.fillRect(x - 0.6, top, 1.3, bot - top);
+    ctx.fillStyle = 'rgba(149,156,174,.75)'; ctx.fillText(String(m + 1), x + 3, top - 6);
+  }
+  const endX = X(song.measures[M.length - 1].t1) - hw * 0.9;
+  if (endX < W) { ctx.fillStyle = INK(.8); ctx.fillRect(endX - 5, top, 1.3, bot - top); ctx.fillRect(endX - 1, top, 3.5, bot - top); }
+
+  const halos = [];
+  const dimFor = (v, cls) => (v.muted ? 0.28 : 1) * (selMotif >= 0 && cls !== selMotif ? 0.22 : 1);
+  const glowHsl = v => colorMode === 'voice' ? [v.hsl[0], 92, 68] : [44, 96, 64];
+  const glowCol = v => hsl(glowHsl(v));
+
+  for (const v of song.voices) {
+    if (!v.events || !v.events.length) continue;
+    for (let i = lbEv(v.events, tL - 4); i < v.events.length; i++) {
+      const e = v.events[i];
+      if (e.t0 > tR + 0.3) break;
+      const x = X(e.t0);
+      if (x < -60 && !e.beam) continue;
+      const active = e.notes.some(q => q.n.t0 <= t && t < q.n.t1), past = !active && e.notes.every(q => q.n.t1 <= t);
+      const cls = e.notes[0].n.cls, dim = dimFor(v, cls);
+      const base = active ? glowCol(v) : INK((past ? 0.6 : 0.96) * dim);
+      ctx.fillStyle = base; ctx.strokeStyle = base;
+      if (active) { ctx.shadowColor = glowCol(v); ctx.shadowBlur = 14; }
+      const ys = e.notes.map(q => stepY(g, e.staff, q.step));
+      const yTop = Math.min(...ys), yBot = Math.max(...ys);
+      // ledger lines
+      ctx.fillStyle = active ? base : INK(0.8 * dim);
+      for (const q of e.notes) {
+        const lx = x + q.dx * hw * 0.95, [lo, hi] = e.staff === 0 ? [30, 38] : [18, 26];
+        for (let st = lo - 2; st >= q.step; st -= 2) ctx.fillRect(lx - hw * 0.85, stepY(g, e.staff, st) - 0.6, hw * 1.7, 1.2);
+        for (let st = hi + 2; st <= q.step; st += 2) ctx.fillRect(lx - hw * 0.85, stepY(g, e.staff, st) - 0.6, hw * 1.7, 1.2);
+      }
+      // noteheads
+      e.notes.forEach((q, qi) => {
+        const nx = x + q.dx * hw * 0.95, ny = ys[qi];
+        const on = q.n.t0 <= t && t < q.n.t1;
+        let col = on ? glowCol(v) : INK((q.n.t1 <= t ? 0.6 : 0.96) * dim);
+        if (colorMode === 'motif' && !on) col = hsl(motifColor(q.n.cls), (q.n.t1 <= t ? 0.6 : 0.95) * dim, 6);
+        ctx.fillStyle = col; ctx.strokeStyle = col;
+        ctx.save(); ctx.translate(nx, ny);
+        if (e.value >= 4) {
+          ctx.beginPath(); ctx.ellipse(0, 0, hw * 0.62, s * 0.46, 0, 0, Math.PI * 2); ctx.lineWidth = s * 0.16; ctx.stroke();
+        } else {
+          ctx.rotate(-0.38); ctx.beginPath(); ctx.ellipse(0, 0, hw / 2, s * 0.4, 0, 0, Math.PI * 2);
+          if (e.filled) ctx.fill(); else { ctx.lineWidth = s * 0.15; ctx.stroke(); }
+        }
+        ctx.restore();
+        if (q.show !== null) {
+          ctx.font = `${s * 2.2}px ${MUSIC_FONT}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+          ctx.fillText(q.show === 1 ? '♯' : q.show === -1 ? '♭' : '♮', nx - hw * 0.62 - (e.notes.some(o => o.dx < 0) ? hw : 0), ny + (q.show === -1 ? -s * 0.25 : 0));
+        }
+        if (e.dot) {
+          const dy = ((e.staff === 0 ? q.step - 30 : q.step - 18) % 2 === 0) ? -s / 2 : 0;
+          ctx.beginPath(); ctx.arc(nx + hw * 0.9 + (e.notes.some(o => o.dx > 0) ? hw : 0), ny + dy, s * 0.17, 0, Math.PI * 2); ctx.fill();
+        }
+        if (on) halos.push([nx, ny, glowHsl(v)]);
+      });
+      ctx.fillStyle = base; ctx.strokeStyle = base;
+      // stems, flags, beams
+      if (e.stem) {
+        const sx = e.up ? x + hw / 2 - 0.7 : x - hw / 2 + 0.7;
+        let tip = e.up ? yTop - 3.4 * s : yBot + 3.4 * s;
+        if (e.beam) {
+          const b = e.beam;
+          if (b.frame !== scoreFrame) { b.frame = scoreFrame; drawBeam(ctx, b, g, X, t, glowCol(v), dim); }
+          tip = b.tips.get(e);
+        }
+        ctx.fillRect(sx - 0.65, Math.min(tip, e.up ? yBot : yTop), 1.3, Math.abs((e.up ? yBot : yTop) - tip));
+        if (!e.beam && e.flags) {
+          ctx.lineWidth = s * 0.2; ctx.lineCap = 'round';
+          for (let f = 0; f < e.flags; f++) {
+            const fy = tip + (e.up ? 1 : -1) * f * s * 0.8, d = e.up ? 1 : -1;
+            ctx.beginPath(); ctx.moveTo(sx, fy);
+            ctx.bezierCurveTo(sx + s * 0.2, fy + d * s * 1.0, sx + s * 1.25, fy + d * s * 1.4, sx + s * 0.8, fy + d * s * 2.6);
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.shadowBlur = 0;
+    }
+  }
+  // soft light around sounding notes
+  for (const [hx, hy, c] of halos) {
+    const rg = ctx.createRadialGradient(hx, hy, 0, hx, hy, s * 2.6);
+    rg.addColorStop(0, hsl(c, .42)); rg.addColorStop(1, hsl(c, 0));
+    ctx.fillStyle = rg; ctx.fillRect(hx - s * 2.6, hy - s * 2.6, s * 5.2, s * 5.2);
+  }
+
+  ctx.restore();
+  // fixed system start: brace, clefs, key and time signature
+  ctx.fillStyle = INK(.85); ctx.fillRect(s * 1.1, top, 1.4, bot - top);
+  ctx.fillRect(s * 0.45, top, s * 0.28, bot - top);
+  ctx.fillStyle = INK(.95); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.font = `${s * 3.2}px ${MUSIC_FONT}`;
+  ctx.fillText('𝄞', s * 2.75, stepY(g, 0, 32) + s * 0.9);
+  ctx.font = `${s * 3.2}px ${MUSIC_FONT}`;
+  ctx.fillText('𝄢', s * 2.75, stepY(g, 1, 24) + s * 0.75);
+  ctx.font = `${s * 2.2}px ${MUSIC_FONT}`; ctx.textBaseline = 'middle';
+  const sharpSteps = [38, 35, 39, 36, 33, 37, 34], flatSteps = [34, 37, 33, 36, 32, 35, 31];
+  for (let i = 0; i < ks; i++) {
+    const st = song.fifths > 0 ? sharpSteps[i] : flatSteps[i], gl = song.fifths > 0 ? '♯' : '♭';
+    const kx = s * 4.6 + i * s * 0.95, off = song.fifths > 0 ? 0 : -s * 0.25;
+    ctx.fillText(gl, kx, stepY(g, 0, st) + off);
+    ctx.fillText(gl, kx, stepY(g, 1, st - 14) + off);
+  }
+  const ts = song.measures[0], tx = s * (4.4 + ks * 0.95 + 0.9);
+  ctx.font = `900 ${s * 2.15}px ${getComputedStyle(document.documentElement).getPropertyValue('--f-display')}`;
+  for (const y0 of [g.yT, g.yB]) { ctx.fillText(String(ts.num), tx, y0 - s * 0.95); ctx.fillText(String(ts.den), tx, y0 + s * 1.05); }
+
+  // playhead
+  const pg = ctx.createLinearGradient(0, top - 3 * s, 0, bot + 3 * s);
+  pg.addColorStop(0, 'rgba(227,181,94,0)'); pg.addColorStop(0.5, 'rgba(227,181,94,.35)'); pg.addColorStop(1, 'rgba(227,181,94,0)');
+  ctx.fillStyle = pg; ctx.fillRect(px - 0.5, top - 3 * s, 1, bot - top + 6 * s);
+  ctx.textAlign = 'left';
+}
+
+function drawBeam(ctx, b, g, X, t, glow, dim) {
+  const s = g.s, hw = g.hw, up = b.evs[0].up;
+  const pts = b.evs.map(e => {
+    const ys = e.notes.map(q => stepY(g, e.staff, q.step));
+    const x = X(e.t0), sx = up ? x + hw / 2 - 0.7 : x - hw / 2 + 0.7;
+    const ext = up ? Math.min(...ys) : Math.max(...ys);
+    return { e, sx, ext, nat: ext + (up ? -3.4 : 3.4) * s };
+  });
+  const a = pts[0], z = pts[pts.length - 1], span = Math.max(1, z.sx - a.sx);
+  const slope = Math.max(-s, Math.min(s, z.nat - a.nat)) / span;
+  let y0 = a.nat;
+  for (const p of pts) {
+    const y = y0 + slope * (p.sx - a.sx), need = p.ext + (up ? -2.6 : 2.6) * s;
+    if (up && y > need) y0 -= y - need;
+    if (!up && y < need) y0 += need - y;
+  }
+  const lineY = x => y0 + slope * (x - a.sx);
+  b.tips = new Map(pts.map(p => [p.e, lineY(p.sx)]));
+  const th = s * 0.48, sp = s * 0.78 * (up ? 1 : -1);
+  const seg = (x1, x2, lvl) => {
+    ctx.beginPath();
+    ctx.moveTo(x1, lineY(x1) + lvl * sp); ctx.lineTo(x2, lineY(x2) + lvl * sp);
+    ctx.lineTo(x2, lineY(x2) + lvl * sp + (up ? th : -th)); ctx.lineTo(x1, lineY(x1) + lvl * sp + (up ? th : -th)); ctx.closePath(); ctx.fill();
+  };
+  const anyActive = b.evs.some(e => e.notes.some(q => q.n.t0 <= t && t < q.n.t1));
+  const keep = ctx.fillStyle;
+  ctx.fillStyle = anyActive ? glow : `rgba(240,236,226,${(b.evs.every(e => e.notes.every(q => q.n.t1 <= t)) ? 0.6 : 0.96) * dim})`;
+  seg(a.sx - 0.65, z.sx + 0.65, 0);
+  for (let lvl = 1; lvl < 3; lvl++) {
+    for (let i = 0; i < pts.length; i++) {
+      if (pts[i].e.flags <= lvl) continue;
+      const nxt = pts[i + 1], prv = pts[i - 1];
+      if (nxt && nxt.e.flags > lvl) seg(pts[i].sx - 0.65, nxt.sx + 0.65, lvl);
+      else if (!(prv && prv.e.flags > lvl)) { const d = nxt ? s * 1.1 : -s * 1.1; seg(Math.min(pts[i].sx, pts[i].sx + d), Math.max(pts[i].sx, pts[i].sx + d), lvl); }
+    }
+  }
+  ctx.fillStyle = keep;
+}
+
+/* ================================================================
    Main stage
    ================================================================ */
 const mainC = document.getElementById('main');
@@ -545,7 +874,8 @@ function drawMain(t) {
   const { ctx, W, H } = fit(mainC);
   ctx.fillStyle = STAGE; ctx.fillRect(0, 0, W, H);
   if (!song) return;
-  const pps = zoomPps(), px = Math.round(W * 0.3);
+  const pps = viewPps(), px = playX(W);
+  if (mode === 'score') { drawScore(ctx, W, H, t, pps, px); return; }
   const tL = t - px / pps, tR = t + (W - px) / pps;
   const top = 40, bot = 20, range = song.pMax - song.pMin + 1, lh = (H - top - bot) / range;
   const yOf = p => top + (song.pMax - p) * lh;
@@ -701,7 +1031,7 @@ function drawStruct(t) {
   });
 
   // visible window + playhead
-  const pps = zoomPps(), mw = mainC.getBoundingClientRect().width, px = mw * 0.3;
+  const pps = viewPps(), mw = mainC.getBoundingClientRect().width, px = playX(mw);
   const a = labelW + measureAtTime(Math.max(0, t - px / pps)) * cw, b = labelW + measureAtTime(Math.min(song.duration, t + (mw - px) / pps)) * cw;
   ctx.fillStyle = 'rgba(237,231,217,.06)'; ctx.fillRect(a, y0 - 3, Math.max(2, b - a), H - y0);
   const x = labelW + measureAtTime(t) * cw;
@@ -759,7 +1089,7 @@ function loadSong(raw, label) {
   $('nowTitle').textContent = song.title;
   const ts = song.measures[0];
   $('nowInfo').textContent = `${ts.num}/${ts.den} 拍・♩＝${song.bpm}・${song.voices.length} 個聲部・${song.measures.length} 小節`;
-  renderVoices(); renderMotifs(); updatePlayBtn();
+  renderVoices(); renderMotifs(); updatePlayBtn(); showZoom();
   setStatus(label ? `已載入「${label}」` : '');
   dirty = true;
 }
@@ -793,15 +1123,16 @@ addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; drop.hidden =
 
 $('play').onclick = () => (playing ? pause() : play());
 $('restart').onclick = () => seek(0);
-document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => { mode = r.value; dirty = true; });
+document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => { mode = r.value; showZoom(); dirty = true; });
 document.querySelectorAll('input[name=color]').forEach(r => r.onchange = () => { colorMode = r.value; dirty = true; });
-zoomEl.oninput = () => { $('zoomOut').textContent = `${Math.round(zoomPps())}px/s`; dirty = true; };
+const showZoom = () => { $('zoomOut').textContent = `${Math.round(viewPps())}px/s`; };
+zoomEl.oninput = () => { showZoom(); dirty = true; };
 speedEl.oninput = () => { const r = +speedEl.value / 100; $('speedOut').textContent = r.toFixed(2) + '×'; setRate(r); };
 
 // Drag on the stage to scrub.
 let drag = null;
 mainC.addEventListener('pointerdown', e => { if (!song) return; drag = { x: e.clientX, t: songTime(), id: e.pointerId }; mainC.setPointerCapture(e.pointerId); mainC.classList.add('drag'); });
-mainC.addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id) seek(drag.t - (e.clientX - drag.x) / zoomPps()); });
+mainC.addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id) seek(drag.t - (e.clientX - drag.x) / viewPps()); });
 const endDrag = () => { drag = null; mainC.classList.remove('drag'); };
 mainC.addEventListener('pointerup', endDrag); mainC.addEventListener('pointercancel', endDrag);
 
@@ -855,6 +1186,7 @@ function frame() {
 }
 new ResizeObserver(() => { dirty = true; }).observe(stage);
 document.fonts?.ready.then(() => { dirty = true; });
+document.fonts?.load(`40px ${MUSIC_FONT}`, '𝄞𝄢♯♭♮').then(() => { dirty = true; }).catch(() => {});
 
 loadSong(PIECES[0].make());
 // Open on a moment where every voice of the round is sounding, so the first frame shows the idea.
