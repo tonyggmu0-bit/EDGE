@@ -1,0 +1,573 @@
+<title>W1–6 學習地圖</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,500;1,400;1,500&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+HK:wght@400;500;700&family=Noto+Serif+HK:wght@600;900&display=swap">
+<style>
+/* Layout: a course × week map up top, then one chapter per course; reading column 44rem, figures 68rem. Dark-only by choice (3Blue1Brown slate). */
+:root{
+  color-scheme: dark;
+  --bg:#0e1419; --panel:#141c23; --panel2:#18222b; --line:#26323c; --fg:#ece8df; --mute:#94a1ac;
+  --blue:#58c4dd; --yellow:#f4d35e; --gold:#f0ac5f; --red:#fc6255; --teal:#5cd0b3; --brown:#b08f74; --purple:#b189c9;
+  --f-display:"Noto Serif HK","Songti TC",Georgia,serif;
+  --f-body:"Noto Sans HK","PingFang HK","Microsoft JhengHei",system-ui,sans-serif;
+  --f-math:"Crimson Pro","Times New Roman",serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16.5px;line-height:1.75;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.col{max-width:44rem;margin-inline:auto}
+.wide{max-width:68rem;margin-inline:auto}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;font-weight:900}
+h1{font-size:clamp(2rem,5.6vw,3.3rem);line-height:1.15}
+h2{font-size:clamp(1.55rem,3.8vw,2.2rem);line-height:1.3}
+h3{font-size:1.2rem;font-weight:600;line-height:1.4}
+p{margin:0}
+.flow{display:flex;flex-direction:column;gap:1rem}
+.eyebrow{font-family:var(--f-mono);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.mute{color:var(--mute)}
+.m{font-family:var(--f-math);font-style:italic;font-size:1.17em;white-space:nowrap}
+.eq{font-family:var(--f-math);font-style:italic;font-size:clamp(1.2rem,3.3vw,1.55rem);text-align:center;overflow-x:auto;white-space:nowrap;padding:.3rem 0}
+.hero{padding-block:2.4rem 1.6rem;display:flex;flex-direction:column;gap:1.1rem}
+.lede{font-size:1.06rem;color:var(--mute)}
+/* map */
+.mapwrap{overflow-x:auto;max-width:100%;min-width:0;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.map{display:grid;grid-template-columns:12.5rem repeat(6,minmax(7.2rem,1fr));min-width:56rem}
+.map>div{padding:.65rem .7rem;border-bottom:1px solid var(--line);border-right:1px solid var(--line);font-size:.84rem;line-height:1.45;min-width:0}
+.map .hd{font-family:var(--f-mono);font-size:.74rem;letter-spacing:.1em;color:var(--mute);background:var(--panel2)}
+.map .course{font-weight:700;display:flex;flex-direction:column;gap:.1rem}
+.map .course small{font-family:var(--f-mono);font-weight:400;color:var(--mute);font-size:.72rem}
+.cell{display:flex;flex-direction:column;gap:.35rem}
+.cell a{color:inherit;text-decoration:none}
+.cell a:hover .t{text-decoration:underline}
+.cell.full{background:color-mix(in srgb,var(--teal) 9%,var(--panel))}
+.cell.title{background:color-mix(in srgb,var(--gold) 6%,var(--panel))}
+.cell.none{color:#5d6b76}
+.cell.rw{color:var(--mute);font-style:italic;background:repeating-linear-gradient(135deg,var(--panel),var(--panel) 6px,var(--panel2) 6px,var(--panel2) 12px)}
+.tag{font-family:var(--f-mono);font-size:.66rem;letter-spacing:.06em;padding:.02rem .4rem;border-radius:99px;border:1px solid currentColor;align-self:flex-start;white-space:nowrap}
+.tag.full{color:var(--teal)} .tag.title{color:var(--gold)} .tag.none{color:#5d6b76}
+.keyrow{display:flex;flex-wrap:wrap;gap:.5rem 1.3rem;font-size:.84rem;color:var(--mute);align-items:center}
+/* chapters */
+.chapter{padding-block:4rem 0;display:flex;flex-direction:column;gap:2.4rem}
+.chapter>header{border-top:1px solid var(--line);padding-top:1.4rem}
+.topic{display:flex;flex-direction:column;gap:1rem}
+.topic>*,.chapter>*,.flow>*{min-width:0;max-width:100%}
+.topic>.col,.chapter>.col,.chapter>header{width:100%;max-width:44rem}
+.wk{font-family:var(--f-mono);font-size:.78rem;color:var(--teal);letter-spacing:.06em}
+figure{margin:0;display:flex;flex-direction:column;gap:.6rem}
+canvas.fig{display:block;width:100%;max-width:100%;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.ar169{aspect-ratio:16/9} .ar21{aspect-ratio:2/1} .ar31{aspect-ratio:3/1} .ar52{aspect-ratio:5/2}
+@media (max-width:600px){.ar31{aspect-ratio:2/1}.ar52{aspect-ratio:16/9}}
+figcaption{font-size:.87rem;color:var(--mute)}
+.ctl{display:flex;flex-wrap:wrap;gap:.7rem 1.4rem;align-items:center;padding:.75rem .9rem;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.ctl label{display:flex;align-items:center;gap:.6rem;font-size:.88rem;color:var(--mute);flex:1 1 15rem;min-width:0}
+.ctl output{font-family:var(--f-mono);color:var(--fg);min-width:5.5rem;text-align:right;font-size:.86rem}
+input[type=range]{flex:1;min-width:0;accent-color:var(--yellow)}
+button{font:inherit;font-size:.88rem;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:5px;padding:.38rem .85rem;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button[aria-pressed=true]{background:#1d2a33;border-color:var(--blue)}
+button.primary{border-color:var(--yellow);color:var(--yellow)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+.ro{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.ro>div{background:var(--panel);padding:.55rem .85rem;display:flex;flex-direction:column;min-width:0}
+.ro .k{font-family:var(--f-mono);font-size:.72rem;color:var(--mute)}
+.ro .v{font-family:var(--f-mono);font-size:1.02rem;font-variant-numeric:tabular-nums}
+.aha{border-left:3px solid var(--yellow);padding:.15rem 0 .15rem 1rem}
+.note{font-size:.86rem;color:var(--mute);border:1px dashed var(--line);border-radius:6px;padding:.7rem .9rem}
+.linkcard{display:flex;flex-direction:column;gap:.3rem;padding:1rem 1.1rem;border:1px solid var(--blue);border-radius:6px;color:var(--fg);text-decoration:none}
+.linkcard:hover{background:#15212a}
+.linkcard b{color:var(--blue)}
+.sfee{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.3rem .55rem;font-family:var(--f-math);font-style:italic;font-size:clamp(1.2rem,3.4vw,1.6rem);padding:1.1rem .5rem;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.term{padding:.05rem .4rem;border-radius:4px;transition:opacity .5s,transform .5s;display:inline-block;position:relative}
+.term.zero{opacity:.2;transform:scale(.85)}
+.term.zero::after{content:"0";position:absolute;left:50%;top:-1.05em;transform:translateX(-50%);font-size:.6em;color:var(--red);font-style:normal;font-family:var(--f-mono)}
+.op{color:var(--mute);font-style:normal}
+.btns{display:flex;flex-wrap:wrap;gap:.45rem}
+.devout{font-size:.95rem;padding:.8rem 1rem;border:1px solid var(--line);border-radius:6px}
+.devout .res{font-family:var(--f-math);font-style:italic;color:var(--yellow);font-size:1.25rem;overflow-x:auto;white-space:nowrap;display:block;margin-top:.3rem}
+footer{padding-block:3.5rem 0;font-size:.82rem;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header class="col hero">
+  <span class="eyebrow">Chemical Engineering · Year 1 · Semester 1</span>
+  <h1>W1–6 學習地圖</h1>
+  <p class="lede">我入唔到 Canvas，所以呢份地圖係用你 Google Drive 入面由 Canvas 下載嘅講義、handout 同功課整嘅。有材料嘅週，下面有互動圖去拆解；冇材料嘅週，格仔係灰色。</p>
+</header>
+
+<div class="wide flow" style="gap:.8rem">
+  <div class="mapwrap"><div class="map" id="map"></div></div>
+  <div class="keyrow">
+    <span><span class="tag full">有內容</span> 有講義，下面有視覺化</span>
+    <span><span class="tag title">只有標題</span> 只喺課程大綱見到題目</span>
+    <span><span class="tag none">冇材料</span> Drive 入面搵唔到</span>
+  </div>
+  <p class="note">週數嘅對應：PEF 大綱寫明 L1–L5 之後係 Reading Week，所以當佢做 W1–W6。其餘科目跟檔案上嘅編號（Lesson 5、Live session 4、Week 3）同下載日期估計，未必百分百準。</p>
+</div>
+
+<main>
+<!-- ============ PEF ============ -->
+<section class="wide chapter" id="pef">
+  <header class="col flow" style="gap:.4rem">
+    <span class="eyebrow">CHEN10041 · Process Engineering Fundamentals</span>
+    <h2>物料平衡：數嘢，但要數啱</h2>
+  </header>
+
+  <div class="topic" id="pef-w1">
+    <div class="col flow">
+      <span class="wk">W1 · Introductory concepts（self-study handout）</span>
+      <h3>四把溫度尺</h3>
+      <p>K 同 °C 嘅「一格」一樣大，°F 同 °R 嘅一格係佢哋嘅 1/1.8。K 同 °R 由絕對零度起計；°C 同 °F 就由水嘅冰點起計。拉個 slider 睇同一個溫度喺四把尺上點讀。再撳「溫差」，睇 handout Example 4：20 °F → 80 °F 呢段溫差。</p>
+    </div>
+    <figure>
+      <canvas class="fig ar52" id="cvTemp" aria-label="四條溫度尺並排，一條水平線標示同一溫度"></canvas>
+      <div class="ctl">
+        <label for="tSlider">溫度 <input type="range" id="tSlider" min="0" max="400" step="0.05" value="298.15"><output id="tOut">298.15 K</output></label>
+        <button id="tDiff" aria-pressed="false">溫差：20 °F → 80 °F</button>
+      </div>
+      <figcaption id="tCap">溫度要用公式轉，例如 T(°F) = 1.8 T(°C) + 32；溫差就只乘換算因子：1 °C ≡ 1.8 °F。比熱容呢類「每度」嘅量，都係用換算因子。</figcaption>
+    </figure>
+  </div>
+
+  <div class="topic" id="pef-w4">
+    <div class="col flow">
+      <span class="wk">W4 · L4 Material balances for reacting systems</span>
+      <h3>Mossmorran 乙烷裂解爐</h3>
+      <p>兩條反應同時發生：<span class="m">C₂H₆ → C₂H₄ + H₂</span>（想要嘅），<span class="m">C₂H₆ + H₂ → 2CH₄</span>（唔想要嘅）。進料係 100 mol，85% 乙烷，15% 惰性氣體。只要知道 conversion 同 yield，就計得出兩個 extent <span class="m">ξ₁, ξ₂</span>，出口組成就全部定咗。</p>
+      <p class="eq">ξ₁ = Y·n<sub>C₂H₆,0</sub>　　ξ₁ + ξ₂ = X·n<sub>C₂H₆,0</sub>　　n<sub>i</sub> = n<sub>i,0</sub> + Σ<sub>j</sub> ν<sub>ij</sub>ξ<sub>j</sub></p>
+    </div>
+    <figure>
+      <canvas class="fig ar21" id="cvRx" aria-label="反應器進出口組成的堆疊棒狀圖及原子平衡"></canvas>
+      <div class="ctl">
+        <label for="xS">Conversion X <input type="range" id="xS" min="0.05" max="1" step="0.001" value="0.501"><output id="xO">50.1%</output></label>
+        <label for="yS">Yield Y <input type="range" id="yS" min="0" max="1" step="0.001" value="0.471"><output id="yO">47.1%</output></label>
+        <button id="rxReset">講義數值</button>
+      </div>
+      <div class="ro" id="rxRo"></div>
+    </figure>
+    <p class="col aha">總 mol 數唔守恆：入 100 mol，出 140 mol，因為第一條反應 1 粒變 2 粒。原子數就一定守恆，右邊條 C 同 H 嘅柱，入口同出口一樣高。Yield 嘅下限係 X/2，再低嘅話，第二條反應要用嘅 H₂ 會多過第一條反應產生嘅。</p>
+  </div>
+
+  <div class="topic" id="pef-w4b">
+    <div class="col flow">
+      <span class="wk">W4 · L4 Combustion · Example 2</span>
+      <h3>甲烷燃燒：過量空氣去咗邊？</h3>
+      <p>1 kmol CH₄，理論需要 2 kmol O₂，即係 9.524 kmol 空氣。講義用 10% 過量空氣。拉高過量空氣，煙氣入面嘅 O₂ 同 N₂ 就會越嚟越多。撳「乾基」，就係 W1 handout 嗰招：剔走 H₂O 再重新計百分比。</p>
+    </div>
+    <figure>
+      <canvas class="fig ar31" id="cvComb" aria-label="甲烷燃燒煙氣組成"></canvas>
+      <div class="ctl">
+        <label for="eS">過量空氣 <input type="range" id="eS" min="0" max="1" step="0.005" value="0.10"><output id="eO">10%</output></label>
+        <button id="dryB" aria-pressed="false">乾基 dry basis</button>
+      </div>
+    </figure>
+  </div>
+
+  <div class="col note">W2 L2（Process classification）、W3 L3（Condensation）、W5 L5（Multi-stage systems）：Drive 入面只有 L4 份 slides 嘅大綱提到呢幾個題目，冇講義內容，所以暫時冇圖。</div>
+</section>
+
+<!-- ============ FLUID ============ -->
+<section class="wide chapter" id="fluid">
+  <header class="col flow" style="gap:.4rem">
+    <span class="eyebrow">Process Fluid Flow（CHEN10031）</span>
+    <h2>流體有兩種性格</h2>
+  </header>
+
+  <div class="topic" id="fl-w3">
+    <div class="col flow">
+      <span class="wk">W3 · Fluid flow fundamentals（你嘅 study notes）</span>
+      <h3>Reynolds 數：慣性 ÷ 黏性</h3>
+      <p><span class="m">Re = ρūD/μ</span>。Re 細，黏性贏，流體一層層滑過，速度分佈係拋物線，<span class="m">u<sub>max</sub> = 2ū</span>。Re 大，慣性贏，流體亂攪，速度分佈變扁，<span class="m">u<sub>max</sub> ≈ 1.2ū</span>。下面兩幅圖一齊跟住 slider 郁。</p>
+    </div>
+    <figure>
+      <canvas class="fig ar31" id="cvProf" aria-label="管內速度分佈與粒子"></canvas>
+      <canvas class="fig ar52" id="cvMoody" aria-label="Darcy 摩擦因子對 Reynolds 數"></canvas>
+      <div class="ctl">
+        <label for="reS">Re <input type="range" id="reS" min="2.6" max="5.3" step="0.001" value="3.0"><output id="reO">1,000</output></label>
+        <span id="reTag" class="tag full">層流</span>
+      </div>
+      <figcaption>下圖：層流嘅 <span class="m">f<sub>D</sub> = 64/Re</span> 係推導出嚟嘅；湍流嘅 Blasius <span class="m">f<sub>D</sub> = 0.316 Re<sup>−0.25</sup></span>（光滑管，4000 &lt; Re &lt; 10⁵）係實驗擬合。Fanning 值係 Darcy 嘅 1/4，搞錯就會錯 4 倍。</figcaption>
+    </figure>
+    <div class="col ro">
+      <div><span class="k">例題 Q</span><span class="v">3 L/s · D 50 mm</span></div>
+      <div><span class="k">ū / Re</span><span class="v">1.528 m/s · 7.62×10⁴</span></div>
+      <div><span class="k">f_D (Blasius)</span><span class="v">0.0190</span></div>
+      <div><span class="k">Δp / 100 m</span><span class="v">44.3 kPa</span></div>
+      <div><span class="k">水力功率</span><span class="v">133 W</span></div>
+    </div>
+    <p class="col note">呢份 W3 notes 係按教科書寫嘅，唔係由 lecture slides 整理，符號可能同講師用嘅唔同。</p>
+  </div>
+
+  <div class="topic" id="fl-w4">
+    <div class="col flow">
+      <span class="wk">W4 · Live session 4: Bernoulli’s equation and energy</span>
+      <h3>三個銀包</h3>
+      <p>水帶住三個銀包：壓力、速度、高度。冇摩擦、冇泵嘅時候，總數不變，錢只係喺銀包之間轉來轉去。水管收窄，水流快咗，速度銀包脹，壓力銀包就要縮。撳「加摩擦」，總數會一路漏，過咗喉位都唔會返嚟。Experiment 11 量嘅就係呢一漏。</p>
+      <p class="eq">p + ½ρu² + ρgz = const　(Pa = J m⁻³)</p>
+    </div>
+    <figure>
+      <canvas class="fig ar21" id="cvVent" aria-label="文丘里管沿程的壓力能與動能堆疊"></canvas>
+      <div class="ctl">
+        <label for="bS">喉徑比 D₂/D₁ <input type="range" id="bS" min="0.4" max="1" step="0.005" value="0.55"><output id="bO">0.55</output></label>
+        <button id="fricB" aria-pressed="false">加摩擦 h<sub>L</sub></button>
+      </div>
+      <figcaption>假設：穩態、不可壓縮、無黏性、沿流線（live session 4 嘅 assumption list）。入口 u₁ = 1 m/s，ρ = 1000 kg m⁻³。</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ============ COMP ============ -->
+<section class="wide chapter" id="comp">
+  <header class="col flow" style="gap:.4rem">
+    <span class="eyebrow">CHEN10051 · Computational Methods</span>
+    <h2>最小二乘法，其實係一堆正方形</h2>
+  </header>
+  <div class="topic" id="cm-w3">
+    <div class="col flow">
+      <span class="wk">W3 · Curve fitting and linear regression</span>
+      <p>用返你 Experiment 11 嘅六點 <span class="m">(ln Q, ln Δp)</span>。每點嘅殘差畫成一個正方形，面積就係殘差²。「最小二乘」就係郁條線，令所有正方形嘅總面積最細。自己調斜率同截距試吓，再撳掣睇佢滑落最低點。</p>
+    </div>
+    <figure>
+      <canvas class="fig ar169" id="cvLS" aria-label="線性回歸：殘差畫成正方形"></canvas>
+      <div class="ctl">
+        <label for="mS">斜率 n <input type="range" id="mS" min="1" max="2.6" step="0.001" value="2.2"><output id="mO">2.200</output></label>
+        <label for="cS">截距 ln a <input type="range" id="cS" min="2.5" max="5.5" step="0.001" value="3.3"><output id="cO">3.300</output></label>
+        <button class="primary" id="olsB">滑去最小值</button>
+      </div>
+      <div class="ro"><div><span class="k">SSE（正方形總面積）</span><span class="v" id="sseO">–</span></div><div><span class="k">最小可能 SSE</span><span class="v" id="sseMin">–</span></div><div><span class="k">最佳 n</span><span class="v" id="nBest" style="color:var(--teal)">–</span></div></div>
+    </figure>
+    <a class="col linkcard" href="https://claude.ai/artifact/9stEXSuMkJS3qyKtKdN79K" target="_blank" rel="noopener"><span class="eyebrow">延伸 · Investigation project</span><b>兩倍流量，四倍壓降？</b><span class="mute" style="font-size:.9rem">殘差圖、置信區間、leave-one-out、Monte Carlo，全部用呢六點做。</span></a>
+  </div>
+</section>
+
+<!-- ============ THERMO ============ -->
+<section class="wide chapter" id="thermo">
+  <header class="col flow" style="gap:.4rem">
+    <span class="eyebrow">Fundamentals of Thermodynamics</span>
+    <h2>開放系統：能量跟住質量流</h2>
+  </header>
+  <div class="topic" id="th-w5">
+    <div class="col flow">
+      <span class="wk">W5 · Lesson 5.2 Energy balance for open systems</span>
+      <p>流體入出系統，會帶住內能、動能、位能，仲有「推開前面流體」嘅 flow work <span class="m">Pv</span>。將 <span class="m">u + Pv</span> 合併成焓 <span class="m">h</span>，穩態就係：</p>
+      <p class="eq">Δ(h + ½c² + gz)·ṁ = Q̇ − Ẇ<sub>s</sub></p>
+      <h3>例題：絕熱噴嘴</h3>
+      <p>空氣入口 300 kPa、200 °C、30 m/s，A₁ = 80 cm²；出口 100 kPa。q = w = 0，所以焓嘅減少全部變成動能。拉出口流速 c₂，睇溫度點跌，出口面積點變。</p>
+    </div>
+    <figure>
+      <canvas class="fig ar31" id="cvNoz" aria-label="噴嘴能量轉換：焓轉動能"></canvas>
+      <div class="ctl"><label for="c2S">出口流速 c₂ <input type="range" id="c2S" min="40" max="450" step="1" value="180"><output id="c2O">180 m/s</output></label></div>
+      <div class="ro" id="nozRo"></div>
+      <figcaption>c<sub>p</sub> 當常數 1.005 kJ kg⁻¹ K⁻¹。講義用 property table，答案會差少少（約 184 °C）。</figcaption>
+    </figure>
+  </div>
+  <div class="topic" id="th-w5b">
+    <div class="col flow">
+      <span class="wk">W5 · Lesson 5.3 Energy balance in engineering devices</span>
+      <p>同一條方程，揀唔同設備，就有唔同嘅項變 0：</p>
+    </div>
+    <div class="col flow" style="gap:.8rem">
+      <div class="sfee">
+        <span class="term" data-t="h">Δh</span><span class="op">+</span><span class="term" data-t="ke">Δ½c²</span><span class="op">+</span><span class="term" data-t="pe">gΔz</span><span class="op">=</span><span class="term" data-t="q">q</span><span class="op">−</span><span class="term" data-t="w">w</span>
+      </div>
+      <div class="btns" id="devBtns"></div>
+      <div class="devout" id="devOut" aria-live="polite"></div>
+    </div>
+  </div>
+  <div class="col note">Lessons 1–4（W1–W4）：Drive 入面冇呢幾課嘅檔案。</div>
+</section>
+
+<!-- ============ LAB ============ -->
+<section class="wide chapter" id="lab">
+  <header class="col flow" style="gap:.4rem">
+    <span class="eyebrow">CHEN10060 · Laboratory Projects 1</span>
+    <h2>Experiment 11：彎管同配件</h2>
+  </header>
+  <div class="col flow">
+    <span class="wk">≈ W3–4 · 按 lab report 日期估</span>
+    <p>佢將 W3–4 Fluid Flow 嘅 <span class="m">h<sub>m</sub> = K u²/2g</span>（minor loss）同 CHEN10051 嘅回歸串埋一齊。上面 Bernoulli 圖「加摩擦」之後見到嘅能量損失，就係呢個實驗量度嘅嘢。</p>
+    <a class="linkcard" href="https://claude.ai/artifact/9stEXSuMkJS3qyKtKdN79K" target="_blank" rel="noopener"><b>打開互動解說 ⟶</b><span class="mute" style="font-size:.9rem">管道收窄動畫、log–log 變換、K 對 Re、可靠性實驗室。</span></a>
+  </div>
+</section>
+</main>
+
+<footer class="col flow" style="gap:.4rem">
+  <p>來源（Google Drive）：Introductory concepts handout（CHEN10041）；L4 Material Balances for Reacting Systems；CHEN10031 week 3 fluid flow notes；Live session 4；Fundamentals of Thermodynamics lessons 5.2、5.3；Computational Methods investigation project 同 exp11_part1_raw.csv。</p>
+  <p>想補返灰色格仔，將嗰幾週嘅 slides 由 Canvas 下載落 Google Drive，再叫我更新呢頁就得。</p>
+</footer>
+
+<script>
+(() => {
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const C={bg:'#0e1419',panel:'#141c23',line:'#26323c',fg:'#ece8df',mute:'#94a1ac',blue:'#58c4dd',yellow:'#f4d35e',gold:'#f0ac5f',red:'#fc6255',teal:'#5cd0b3',brown:'#b08f74',purple:'#b189c9'};
+const MONO='12px "JetBrains Mono", ui-monospace, monospace', SANS='12px "Noto Sans HK", system-ui, sans-serif', MATH='italic 17px "Crimson Pro", serif';
+const $=id=>document.getElementById(id);
+const lerp=(a,b,t)=>a+(b-a)*t, clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+const fmt=(x,d=0)=>x.toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
+function hexA(h,a){const n=parseInt(h.slice(1),16);return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`}
+function prep(cv){const dpr=Math.min(devicePixelRatio||1,2),r=cv.getBoundingClientRect(),w=Math.max(1,r.width),h=Math.max(1,r.height);
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);return{ctx,w,h}}
+function txt(ctx,s,x,y,col,al='left',font=MONO,base='alphabetic'){ctx.font=font;ctx.fillStyle=col;ctx.textAlign=al;ctx.textBaseline=base;ctx.fillText(s,x,y)}
+function line(ctx,x1,y1,x2,y2,col,w=1,dash){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.setLineDash(dash||[]);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([])}
+function dot(ctx,x,y,r,f){ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=f;ctx.fill()}
+
+/* ================= MAP ================= */
+const MAP=[
+ {name:'Process Engineering Fundamentals',code:'CHEN10041',cells:[
+  ['full','Units, process variables, ideal gas','#pef-w1'],['title','L2 Process classification'],['title','L3 Condensation'],
+  ['full','L4 Reacting systems + combustion','#pef-w4'],['title','L5 Multi-stage systems'],['rw','Reading week']]},
+ {name:'Process Fluid Flow',code:'CHEN10031',cells:[
+  ['none'],['none'],['full','Re, Hagen–Poiseuille, friction factor','#fl-w3'],['full','Continuity → Bernoulli','#fl-w4'],['none'],['rw','Reading week']]},
+ {name:'Fundamentals of Thermodynamics',code:'',cells:[
+  ['none'],['none'],['none'],['none'],['full','5.2 Open systems · 5.3 Devices','#th-w5'],['rw','Reading week']]},
+ {name:'Computational Methods',code:'CHEN10051',cells:[
+  ['none'],['none'],['full','Curve fitting, linear regression','#cm-w3'],['none'],['none'],['rw','Investigation project']]},
+ {name:'Laboratory Projects 1',code:'CHEN10060',cells:[
+  ['none'],['none'],['full','Exp 11 bends & fittings','#lab'],['full','Exp 11 report','#lab'],['none'],['rw','Reading week']]},
+];
+const LBL={full:'有內容',title:'只有標題',none:'冇材料',rw:''};
+let mh='<div class="hd">科目</div>'+[1,2,3,4,5,6].map(w=>`<div class="hd">WEEK ${w}</div>`).join('');
+MAP.forEach(c=>{mh+=`<div class="course">${c.name}${c.code?`<small>${c.code}</small>`:''}</div>`;
+  c.cells.forEach(([k,t,href])=>{ if(k==='rw'){mh+=`<div class="cell rw">${t}</div>`;return}
+    const inner=`${LBL[k]?`<span class="tag ${k}">${LBL[k]}</span>`:''}${t?`<span class="t">${t}</span>`:''}`;
+    mh+=`<div class="cell ${k}">${href?`<a href="${href}">${inner}</a>`:inner}</div>`;})});
+$('map').innerHTML=mh;
+
+/* ================= TEMPERATURE ================= */
+const tS=$('tSlider'),tBtn=$('tDiff');let diffMode=false;
+const scales=[
+ {n:'K',f:K=>K,col:C.blue},{n:'°C',f:K=>K-273.15,col:C.teal},{n:'°F',f:K=>K*1.8-459.67,col:C.gold},{n:'°R',f:K=>K*1.8,col:C.red}];
+function drawTemp(){
+  const {ctx,w,h}=prep($('cvTemp')),K=+tS.value,T=24,B=30,ph=h-T-B;
+  const Y=k=>T+ph*(1-k/400), L=w*.06, colW=(w-L*2)/4;
+  $('tOut').textContent=fmt(K,2)+' K';
+  // reference lines
+  [[0,'絕對零度'],[273.15,'冰點'],[373.15,'沸點']].forEach(([k,lab])=>{line(ctx,L-6,Y(k),w-L+6,Y(k),hexA(C.fg,.18),1,[3,4]);txt(ctx,lab,4,Y(k)-4,C.mute,'left',SANS)});
+  if(diffMode){const a=(20+459.67)/1.8,b=(80+459.67)/1.8;ctx.fillStyle=hexA(C.yellow,.12);ctx.fillRect(L,Y(b),w-2*L,Y(a)-Y(b));}
+  scales.forEach((s,i)=>{
+    const x=L+colW*(i+.5);
+    line(ctx,x,Y(0),x,Y(400),hexA(s.col,.7),2);
+    // ticks: choose nice step in that unit
+    const lo=s.f(0),hi=s.f(400),step=s.n==='K'||s.n==='°C'?50:100;
+    for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step){const k=(s.n==='K')?v:(s.n==='°C')?v+273.15:(s.n==='°F')?(v+459.67)/1.8:v/1.8;
+      line(ctx,x-5,Y(k),x+5,Y(k),hexA(s.col,.8),1); txt(ctx,v,x-9,Y(k)+4,C.mute,'right')}
+    txt(ctx,s.n,x,h-8,s.col,'center','600 15px "JetBrains Mono", monospace');
+    if(diffMode){const a=(20+459.67)/1.8,b=(80+459.67)/1.8,d=s.f(b)-s.f(a);
+      txt(ctx,'Δ = '+d.toFixed(1)+' '+s.n,x+10,(Y(a)+Y(b))/2+4,s.col,'left','600 13px "JetBrains Mono", monospace');
+      txt(ctx,s.f(b).toFixed(1),x+10,Y(b)-4,C.fg);txt(ctx,s.f(a).toFixed(1),x+10,Y(a)+14,C.fg);}
+    else {const v=s.f(K);ctx.fillStyle=C.bg;ctx.fillRect(x+8,Y(K)-11,86,18);txt(ctx,v.toFixed(2),x+11,Y(K)+4,C.fg,'left','600 13px "JetBrains Mono", monospace')}
+  });
+  if(!diffMode) line(ctx,L-6,Y(K),w-L+6,Y(K),C.yellow,2);
+}
+tS.addEventListener('input',()=>{if(diffMode){diffMode=false;tBtn.setAttribute('aria-pressed','false')}drawTemp()});
+tBtn.addEventListener('click',()=>{diffMode=!diffMode;tBtn.setAttribute('aria-pressed',diffMode);drawTemp()});
+
+/* ================= REACTOR ================= */
+const xS=$('xS'),yS=$('yS');
+const SP=[['C₂H₆',C.blue],['C₂H₄',C.teal],['H₂',C.yellow],['CH₄',C.red],['Inert',C.mute]];
+function rxState(){const X=+xS.value;let Y=clamp(+yS.value,X/2,X);
+  if(Math.abs(Y-+yS.value)>1e-9) yS.value=Y;
+  const n0=85,x1=Y*n0,x2=X*n0-x1;const out=[n0-X*n0,x1,x1-x2,2*x2,15];return{X,Y,x1,x2,out,feed:[85,0,0,0,15]}}
+function drawRx(){
+  const s=rxState(),{ctx,w,h}=prep($('cvRx'));
+  $('xO').textContent=(s.X*100).toFixed(1)+'%';$('yO').textContent=(s.Y*100).toFixed(1)+'%';
+  const narrow=w<620, T=34,B=34,ph=h-T-B, maxMol=200, Ym=v=>T+ph*(1-v/maxMol);
+  const barW=narrow?w*.16:w*.11, xF=w*.08, xP=narrow?w*.38:w*.32;
+  // reactor box between
+  const rx0=xF+barW+ (xP-xF-barW)*.2, rx1=xP-(xP-xF-barW)*.2;
+  ctx.strokeStyle=hexA(C.fg,.5);ctx.lineWidth=1.4;ctx.strokeRect(rx0,T+ph*.45,rx1-rx0,ph*.3);
+  txt(ctx,'反應器',(rx0+rx1)/2,T+ph*.6+4,C.mute,'center',SANS);
+  line(ctx,xF+barW+4,T+ph*.6,rx0,T+ph*.6,C.mute,1.4);line(ctx,rx1,T+ph*.6,xP-4,T+ph*.6,C.mute,1.4);
+  const stack=(arr,x,lab)=>{let acc=0;arr.forEach((v,i)=>{if(v<=1e-6)return;const y0=Ym(acc),y1=Ym(acc+v);ctx.fillStyle=hexA(SP[i][1],.8);ctx.fillRect(x,y1,barW,y0-y1);if(y0-y1>13)txt(ctx,SP[i][0]+' '+v.toFixed(1),x+barW/2,(y0+y1)/2+4,C.bg,'center','600 11px "JetBrains Mono", monospace');acc+=v});
+    txt(ctx,lab,x+barW/2,h-12,C.mute,'center',SANS);txt(ctx,acc.toFixed(1)+' mol',x+barW/2,Ym(acc)-8,C.fg,'center');return acc};
+  stack(s.feed,xF,'進料'); stack(s.out,xP,'產物');
+  // atom balance
+  const atoms=a=>({C:2*a[0]+2*a[1]+a[3],H:6*a[0]+4*a[1]+2*a[2]+4*a[3]});
+  const ai=atoms(s.feed),ao=atoms(s.out);
+  const ax0=narrow?w*.64:w*.58, aw=narrow?w*.075:w*.06, maxA=560, Ya=v=>T+ph*(1-v/maxA);
+  txt(ctx,'原子平衡 (mol)',ax0,T-14,C.mute,'left',SANS);
+  [['C',ai.C,ao.C,C.gold],['H',ai.H,ao.H,C.purple]].forEach(([el,vi,vo,col],k)=>{
+    const x=ax0+k*(aw*2.9);
+    [[vi,'入'],[vo,'出']].forEach(([v,lab],j)=>{const xx=x+j*(aw*1.15);ctx.fillStyle=hexA(col,j?.85:.5);ctx.fillRect(xx,Ya(v),aw,Ya(0)-Ya(v));txt(ctx,lab,xx+aw/2,h-12,C.mute,'center',SANS);txt(ctx,Math.round(v),xx+aw/2,Ya(v)-6,C.fg,'center')});
+    txt(ctx,el,x+aw*1.07,T+ph*.98-Math.min(ph*.9,(Ya(0)-Ya(vi)))-22,col,'center','600 15px "JetBrains Mono", monospace');
+  });
+  const sel=s.x2>1e-9?(s.x1/(2*s.x2)):Infinity;
+  $('rxRo').innerHTML=[['ξ₁ 想要',s.x1.toFixed(2)+' mol'],['ξ₂ 唔想要',s.x2.toFixed(2)+' mol'],['產物總量',(100+s.x1).toFixed(2)+' mol'],['選擇性 C₂H₄/CH₄',isFinite(sel)?sel.toFixed(2):'∞'],
+    ['y C₂H₄',(s.out[1]/(100+s.x1)*100).toFixed(1)+' mol%']].map(([k,v])=>`<div><span class="k">${k}</span><span class="v">${v}</span></div>`).join('');
+}
+[xS,yS].forEach(e=>e.addEventListener('input',drawRx));
+$('rxReset').addEventListener('click',()=>{xS.value=.501;yS.value=.471;drawRx()});
+
+/* ================= COMBUSTION ================= */
+const eS=$('eS'),dryB=$('dryB');let dry=false;
+function drawComb(){
+  const e=+eS.value;$('eO').textContent=Math.round(e*100)+'%';
+  const O2=2*(1+e),N2=O2*79/21;let parts=[['CO₂',1,C.gold],['H₂O',2,C.blue],['O₂',2*e,C.red],['N₂',N2,C.mute]];
+  if(dry) parts=parts.filter(p=>p[0]!=='H₂O');
+  const tot=parts.reduce((a,p)=>a+p[1],0);
+  const {ctx,w,h}=prep($('cvComb')),L=16,R=16,bh=h*.32,y0=h*.3;
+  let x=L;const pw=w-L-R;
+  txt(ctx,`空氣 ${fmt(O2/0.21,3)} kmol（理論 9.524）→ 煙氣 ${fmt(tot,3)} kmol${dry?'（乾基）':''}`,L,y0-14,C.fg,'left',SANS);
+  parts.forEach(([n,v,col])=>{const ww=pw*v/tot;ctx.fillStyle=hexA(col,.85);ctx.fillRect(x,y0,ww-1,bh);
+    const pct=(v/tot*100).toFixed(1)+'%';
+    if(ww>54){txt(ctx,n,x+6,y0+bh/2-2,C.bg,'left','600 13px "Noto Sans HK", sans-serif');txt(ctx,pct,x+6,y0+bh/2+15,C.bg,'left','600 12px "JetBrains Mono", monospace')}
+    else {txt(ctx,n+' '+pct,x+ww/2,y0+bh+18,col,'center')}
+    x+=ww});
+  txt(ctx,'CH₄ + 2O₂ → CO₂ + 2H₂O　·　過量 O₂ 同所有 N₂ 原封不動行出煙囪',L,h-12,C.mute,'left',SANS);
+}
+eS.addEventListener('input',drawComb);dryB.addEventListener('click',()=>{dry=!dry;dryB.setAttribute('aria-pressed',dry);drawComb()});
+
+/* ================= VELOCITY PROFILE + MOODY ================= */
+const reS=$('reS');let Re=10**+reS.value;
+const prt=Array.from({length:170},()=>({x:Math.random(),r:Math.random()*2-1,j:Math.random()*6}));
+function prof(r,Re){ // u/ubar at r in [-1,1]
+  const lam=2*(1-r*r), n=7, tur=(1-Math.abs(r))**(1/n)/(2*n*n/((n+1)*(2*n+1)));
+  const t=smooth(2100,4000,Re);return lerp(lam,tur,t)}
+function reUI(){Re=10**+reS.value;$('reO').textContent=fmt(Math.round(Re/10)*10);const tg=$('reTag');
+  if(Re<2100){tg.textContent='層流 laminar';tg.style.color=C.blue}else if(Re<4000){tg.textContent='過渡 transition';tg.style.color=C.gold}else{tg.textContent='湍流 turbulent';tg.style.color=C.teal}}
+reS.addEventListener('input',()=>{reUI();drawMoody();if(RM)drawProf(0)});
+let lastP=0;
+function drawProf(t){
+  const dt=Math.min(.05,(t-lastP)/1000||0);lastP=t;
+  const {ctx,w,h}=prep($('cvProf')),cy=h/2,R=h*.36,x0=w*.06,x1=w*.94;
+  line(ctx,x0,cy-R,x1,cy-R,hexA(C.fg,.6),1.5);line(ctx,x0,cy+R,x1,cy+R,hexA(C.fg,.6),1.5);
+  const turb=smooth(2100,6000,Re),U=w*.09;
+  prt.forEach(p=>{const u=prof(p.r,Re);p.x+=u*U*dt/(x1-x0);p.j+=dt*9;if(p.x>1){p.x-=1;p.r=Math.random()*2-1}
+    const y=cy+p.r*R*.97+turb*Math.sin(p.j+p.r*11)*R*.06, x=x0+p.x*(x1-x0), len=clamp(u*U*.12,1,24);
+    line(ctx,x-len,y,x,y,hexA(C.blue,.75),1.5)});
+  // profile curve
+  const px=w*.2, sc=w*.07;
+  ctx.strokeStyle=C.yellow;ctx.lineWidth=2.4;ctx.beginPath();
+  for(let k=0;k<=80;k++){const r=-1+2*k/80;const x=px+prof(r,Re)*sc,y=cy+r*R;k?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();
+  line(ctx,px,cy-R,px,cy+R,hexA(C.yellow,.35),1);
+  for(let k=-4;k<=4;k++){const r=k/4.4,u=prof(r,Re);line(ctx,px,cy+r*R,px+u*sc-3,cy+r*R,hexA(C.yellow,.6),1.2)}
+  line(ctx,px+sc,cy-R,px+sc,cy+R,hexA(C.fg,.35),1,[3,3]);
+  txt(ctx,'ū',px+sc+4,cy-R+14,C.fg,'left',MATH);
+  txt(ctx,'u_max = '+prof(0,Re).toFixed(2)+' ū',px+prof(0,Re)*sc+8,cy+4,C.yellow,'left','600 12px "JetBrains Mono", monospace');
+  if(!RM) requestAnimationFrame(drawProf);
+}
+function drawMoody(){
+  const {ctx,w,h}=prep($('cvMoody')),L=58,Rr=18,T=16,B=40,pw=w-L-Rr,ph=h-T-B;
+  const lx0=2.5,lx1=5.5,ly0=Math.log10(0.01),ly1=Math.log10(0.2);
+  const X=re=>L+pw*(Math.log10(re)-lx0)/(lx1-lx0), Y=f=>T+ph*(1-(Math.log10(f)-ly0)/(ly1-ly0));
+  ctx.fillStyle=hexA(C.gold,.08);ctx.fillRect(X(2100),T,X(4000)-X(2100),ph);
+  [1e3,1e4,1e5].forEach(v=>{line(ctx,X(v),T,X(v),T+ph,C.line);txt(ctx,v.toExponential(0).replace('e+','×10^'),X(v),T+ph+18,C.mute,'center')});
+  [0.01,0.02,0.05,0.1,0.2].forEach(v=>{line(ctx,L,Y(v),L+pw,Y(v),C.line);txt(ctx,v,L-8,Y(v)+4,C.mute,'right')});
+  txt(ctx,'Re',L+pw,T+ph+34,C.mute,'right',MATH);txt(ctx,'f_D',L+6,T+ph-8,C.mute,'left');
+  ctx.save();ctx.beginPath();ctx.rect(L,T,pw,ph);ctx.clip();
+  const curve=(f,a,b,col,dash)=>{ctx.strokeStyle=col;ctx.lineWidth=2.2;ctx.setLineDash(dash);ctx.beginPath();for(let k=0;k<=60;k++){const re=10**lerp(Math.log10(a),Math.log10(b),k/60);k?ctx.lineTo(X(re),Y(f(re))):ctx.moveTo(X(re),Y(f(re)))}ctx.stroke();ctx.setLineDash([])};
+  curve(re=>64/re,300,2100,C.blue,[]);curve(re=>64/re,2100,8000,hexA(C.blue,.4),[4,4]);
+  curve(re=>.316*re**-.25,4000,1e5,C.teal,[]);curve(re=>.316*re**-.25,1500,4000,hexA(C.teal,.4),[4,4]);curve(re=>.316*re**-.25,1e5,3e5,hexA(C.teal,.4),[4,4]);
+  ctx.restore();
+  txt(ctx,'64/Re',X(600),Y(64/600)-8,C.blue,'left');txt(ctx,'Blasius',X(3e4),Y(.316*3e4**-.25)-8,C.teal,'left');
+  const f=Re<2100?64/Re:Re>4000?.316*Re**-.25:lerp(64/2100,.316*4000**-.25,smooth(2100,4000,Re));
+  line(ctx,X(Re),T,X(Re),T+ph,hexA(C.yellow,.5),1,[3,3]);dot(ctx,X(Re),Y(f),5.5,C.yellow);
+  txt(ctx,'f_D = '+f.toFixed(4),X(Re)+(X(Re)>w*.7?-10:10),Y(f)-10,C.yellow,X(Re)>w*.7?'right':'left','600 12px "JetBrains Mono", monospace');
+  txt(ctx,'過渡',(X(2100)+X(4000))/2,T+14,C.gold,'center',SANS);
+}
+
+/* ================= VENTURI ================= */
+const bS=$('bS'),fricB=$('fricB');let fric=false;
+function drawVent(){
+  const beta=+bS.value;$('bO').textContent=beta.toFixed(2);
+  const {ctx,w,h}=prep($('cvVent')),L=56,Rr=16,T=14,pipeH=h*.26,chartT=T+pipeH+26,B=34,ph=h-chartT-B,pw=w-L-Rr;
+  const D=s=>{const t=Math.exp(-(((s-.5)/.13)**2));return 1-(1-beta)*t}; // diameter ratio along s∈[0,1]
+  const cy=T+pipeH/2,R0=pipeH*.45;
+  ctx.fillStyle='#0c151c';ctx.beginPath();for(let k=0;k<=100;k++){const s=k/100;ctx.lineTo(L+s*pw,cy-R0*D(s))}for(let k=100;k>=0;k--){const s=k/100;ctx.lineTo(L+s*pw,cy+R0*D(s))}ctx.closePath();ctx.fill();
+  ctx.strokeStyle=hexA(C.fg,.55);ctx.lineWidth=1.4;[-1,1].forEach(sg=>{ctx.beginPath();for(let k=0;k<=100;k++){const s=k/100;const y=cy+sg*R0*D(s);k?ctx.lineTo(L+s*pw,y):ctx.moveTo(L+s*pw,y)}ctx.stroke()});
+  // streamlines
+  [-.6,-.3,0,.3,.6].forEach(f=>{ctx.strokeStyle=hexA(C.blue,.5);ctx.lineWidth=1;ctx.beginPath();for(let k=0;k<=100;k++){const s=k/100;const y=cy+f*R0*D(s);k?ctx.lineTo(L+s*pw,y):ctx.moveTo(L+s*pw,y)}ctx.stroke()});
+  // energies (Pa): total head 20 kPa on gauge basis
+  const rho=1000,u1=1,P1=20000;const N=60;let maxE=P1+rho*u1*u1/2;
+  const Y=e=>chartT+ph*(1-e/(maxE*1.05));
+  line(ctx,L,chartT+ph,L+pw,chartT+ph,hexA(C.fg,.5),1);
+  [0,5000,10000,15000,20000].forEach(v=>{line(ctx,L,Y(v),L+pw,Y(v),C.line);txt(ctx,v/1000+'k',L-8,Y(v)+4,C.mute,'right')});
+  const bw=pw/N;let minP=Infinity;
+  for(let k=0;k<N;k++){const s=(k+.5)/N,u=u1/D(s)**2,ke=rho*u*u/2,loss=fric?(4200*s+ (s>.5?3400*smooth(.5,.62,s):0)):0,p=P1+rho*u1*u1/2-ke-loss;minP=Math.min(minP,p);
+    const x=L+k*bw;ctx.fillStyle=hexA(C.blue,.75);ctx.fillRect(x+.5,Y(Math.max(p,0)),bw-1,Y(0)-Y(Math.max(p,0)));
+    ctx.fillStyle=hexA(C.yellow,.85);ctx.fillRect(x+.5,Y(Math.max(p,0)+ke),bw-1,Y(Math.max(p,0))-Y(Math.max(p,0)+ke));
+    if(fric){ctx.fillStyle=hexA(C.red,.35);ctx.fillRect(x+.5,Y(maxE),bw-1,Y(maxE-loss)-Y(maxE))}}
+  line(ctx,L,Y(maxE),L+pw,Y(maxE),C.fg,1.4,[5,4]);
+  txt(ctx,'總能量 p + ½ρu²',L+pw-4,Y(maxE)-6,C.fg,'right',SANS);
+  txt(ctx,'■ 壓力 p',L+6,chartT+ph+22,C.blue,'left',SANS);txt(ctx,'■ 動能 ½ρu²',L+76,chartT+ph+22,C.yellow,'left',SANS);if(fric)txt(ctx,'■ 損失 ρgh_L',L+176,chartT+ph+22,C.red,'left',SANS);
+  const u2=u1/beta**2;txt(ctx,`喉位 u₂ = ${u2.toFixed(2)} m/s · Δp = ${fmt(rho*(u2*u2-u1*u1)/2)} Pa`,L+pw/2,T+pipeH+16,C.yellow,'center','600 12px "JetBrains Mono", monospace');
+  if(minP<0) txt(ctx,'壓力跌到 0 以下：真實情況會氣蝕 (cavitation)',L+pw/2,chartT+14,C.red,'center',SANS);
+}
+bS.addEventListener('input',drawVent);fricB.addEventListener('click',()=>{fric=!fric;fricB.setAttribute('aria-pressed',fric);drawVent()});
+
+/* ================= LEAST SQUARES ================= */
+const RAW=[[209,103,49],[188,126,72],[204,115,62],[199,104,59],[180,163,153],[258,67,38]];
+const PTS=RAW.map(([a,b,t])=>[Math.log(300/t),Math.log(9.81*(a-b))]);
+const ols=(()=>{const N=PTS.length,mx=PTS.reduce((s,p)=>s+p[0],0)/N,my=PTS.reduce((s,p)=>s+p[1],0)/N;let sxx=0,sxy=0;PTS.forEach(([x,y])=>{sxx+=(x-mx)**2;sxy+=(x-mx)*(y-my)});const m=sxy/sxx;return{m,c:my-m*mx}})();
+const sse=(m,c)=>PTS.reduce((s,[x,y])=>s+(y-(c+m*x))**2,0);
+$('sseMin').textContent=sse(ols.m,ols.c).toFixed(4);$('nBest').textContent=ols.m.toFixed(3);
+const mS=$('mS'),cS=$('cS');let lsAnim;
+function drawLS(){
+  const m=+mS.value,c=+cS.value;$('mO').textContent=m.toFixed(3);$('cO').textContent=c.toFixed(3);
+  const {ctx,w,h}=prep($('cvLS')),L=56,Rr=16,T=16,B=40,pw=w-L-Rr,ph=h-T-B;
+  const x0=0.4,x1=2.3,y0=4.6,y1=8.1, k=Math.min(pw/(x1-x0),ph/(y1-y0));
+  const ox=L+(pw-k*(x1-x0))/2, oy=T+(ph-k*(y1-y0))/2;
+  const X=x=>ox+(x-x0)*k, Y=y=>oy+(y1-y)*k;
+  for(let v=5;v<=8;v++){line(ctx,X(x0),Y(v),X(x1),Y(v),C.line);txt(ctx,v,X(x0)-8,Y(v)+4,C.mute,'right')}
+  [0.5,1,1.5,2].forEach(v=>{line(ctx,X(v),Y(y0),X(v),Y(y1),C.line);txt(ctx,v,X(v),Y(y0)+18,C.mute,'center')});
+  txt(ctx,'ln Q',X(x1),Y(y0)+34,C.mute,'right',MATH);txt(ctx,'ln Δp',X(x0)+4,Y(y1)+14,C.mute,'left',MATH);
+  // squares
+  PTS.forEach(([x,y])=>{const yh=c+m*x,r=y-yh,s=Math.abs(r)*k;const px=X(x),py=Y(y),pl=Y(yh);
+    ctx.fillStyle=hexA(C.red,.22);ctx.strokeStyle=hexA(C.red,.8);ctx.lineWidth=1;
+    const top=Math.min(py,pl);ctx.fillRect(px,top,s,s);ctx.strokeRect(px,top,s,s)});
+  ctx.save();ctx.beginPath();ctx.rect(X(x0),Y(y1),X(x1)-X(x0),Y(y0)-Y(y1));ctx.clip();
+  line(ctx,X(x0),Y(c+m*x0),X(x1),Y(c+m*x1),C.teal,2.4);ctx.restore();
+  PTS.forEach(([x,y])=>dot(ctx,X(x),Y(y),4.5,C.fg));
+  const S=sse(m,c);$('sseO').textContent=S.toFixed(4);
+  // SSE bar
+  const bx=X(x1)+12;if(bx<w-40){const bh=Math.min(ph,ph*S/ (sse(2.2,3.3)*1.1));ctx.fillStyle=hexA(C.red,.7);ctx.fillRect(bx,T+ph-bh,14,bh);txt(ctx,'Σr²',bx+7,T+ph+18,C.red,'center')}
+}
+[mS,cS].forEach(e=>e.addEventListener('input',()=>{cancelAnimationFrame(lsAnim);drawLS()}));
+$('olsB').addEventListener('click',()=>{const m0=+mS.value,c0=+cS.value,t0=performance.now(),dur=RM?0:1600;
+  const step=now=>{const t=dur?clamp((now-t0)/dur,0,1):1,e=t<.5?4*t*t*t:1-(-2*t+2)**3/2;
+    mS.value=lerp(m0,ols.m,e);cS.value=lerp(c0,ols.c,e);drawLS();if(t<1)lsAnim=requestAnimationFrame(step)};lsAnim=requestAnimationFrame(step)});
+
+/* ================= NOZZLE ================= */
+const c2S=$('c2S');const Rg=8.314/0.028964,cp=1005,P1=3e5,T1=473.15,c1=30,A1=0.008,P2=1e5;
+const v1=Rg*T1/P1, mdot=A1*c1/v1;
+function drawNoz(){
+  const c2=+c2S.value;$('c2O').textContent=c2+' m/s';
+  const dh=(c2*c2-c1*c1)/2, T2=T1-dh/cp, v2=Rg*T2/P2, A2=mdot*v2/c2;
+  const {ctx,w,h}=prep($('cvNoz')),cy=h*.42,L=w*.05,Rr=w*.05,pw=w-L-Rr;
+  const r1=h*.3, r2=Math.sqrt(A2/A1)*r1, rr=Math.min(r2,h*.38);
+  ctx.fillStyle='#0c151c';ctx.beginPath();ctx.moveTo(L,cy-r1);ctx.bezierCurveTo(L+pw*.5,cy-r1,L+pw*.5,cy-rr,L+pw*.62,cy-rr);ctx.lineTo(L+pw*.62,cy+rr);ctx.bezierCurveTo(L+pw*.5,cy+rr,L+pw*.5,cy+r1,L,cy+r1);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=hexA(C.fg,.6);ctx.lineWidth=1.5;ctx.stroke();
+  txt(ctx,'1',L+8,cy-r1-8,C.mute);txt(ctx,'2',L+pw*.62-4,cy-rr-8,C.mute);
+  txt(ctx,`${c1} m/s · 200 °C`,L+8,cy+4,C.blue,'left','600 12px "JetBrains Mono", monospace');
+  // energy bars to the right
+  const bx=L+pw*.68,bw=pw*.3,scale=bw/105; // kJ/kg
+  const row=(y,lab,val,col)=>{ctx.fillStyle=hexA(col,.8);ctx.fillRect(bx,y,Math.max(1,val*scale),14);txt(ctx,lab+' '+val.toFixed(2)+' kJ/kg',bx,y-4,C.mute,'left',SANS)};
+  row(cy-r1+6,'焓減少 h₁ − h₂',dh/1000,C.red);row(cy+6,'動能增加 ½(c₂² − c₁²)',dh/1000,C.yellow);
+  txt(ctx,'兩條一樣長：q = w = 0',bx,cy+r1+4,C.teal,'left',SANS);
+  $('nozRo').innerHTML=[['ṁ',mdot.toFixed(3)+' kg/s'],['T₂',(T2-273.15).toFixed(1)+' °C'],['A₂',(A2*1e4).toFixed(1)+' cm²'],['ΔT',(-(dh/cp)).toFixed(1)+' K']].map(([k,v])=>`<div><span class="k">${k}</span><span class="v">${v}</span></div>`).join('');
+}
+c2S.addEventListener('input',drawNoz);
+
+/* ================= DEVICES ================= */
+const DEV={
+ nozzle:['噴嘴 / 擴散器',['pe','q','w'],'h₂ − h₁ + ½(c₂² − c₁²) = 0','冇時間傳熱，冇軸功：焓同動能互換。'],
+ turbine:['渦輪 / 壓縮機',['ke','pe'],'w = q − (h₂ − h₁)','壓縮機例題：Ẇ = (−16)(0.02) − (400.98 − 280.13)(0.02) = −2.737 kW（負號 = 輸入功）。'],
+ throttle:['節流閥',['ke','pe','q','w'],'h_in = h_out','等焓。理想氣體 h 只係 T 嘅函數，所以溫度唔變；真實氣體由 µ_JT 決定。'],
+ mixing:['混合室',['ke','pe','q','w'],'ṁ_A h_A + ṁ_B h_B = ṁ_AB h_AB','配合質量平衡 ṁ_A + ṁ_B = ṁ_AB。'],
+ hx:['熱交換器',['ke','pe','w'],'Σṁ h_in = Σṁ h_out','成個熱交換器做系統係絕熱；只揀其中一股流體，Q̇ = ṁ(h_out − h_in)。']};
+const db=$('devBtns'),dOut=$('devOut');
+function pick(k){const d=DEV[k];[...db.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
+  document.querySelectorAll('.term').forEach(t=>t.classList.toggle('zero',d[1].includes(t.dataset.t)));
+  dOut.innerHTML=`<b>${d[0]}</b>　${d[3]}<span class="res">${d[2]}</span>`}
+Object.entries(DEV).forEach(([k,d])=>{const b=document.createElement('button');b.dataset.k=k;b.textContent=d[0];b.addEventListener('click',()=>pick(k));db.appendChild(b)});
+pick('nozzle');
+
+/* ================= BOOT ================= */
+function all(){drawTemp();drawRx();drawComb();drawMoody();drawVent();drawLS();drawNoz();if(RM)drawProf(0)}
+reUI();all();requestAnimationFrame(drawProf);
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(all,80)});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(all);
+})();
+</script>
