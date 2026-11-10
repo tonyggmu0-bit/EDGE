@@ -1,0 +1,478 @@
+<title>W8 Bernoulli Applications</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,500;1,400;1,500&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+HK:wght@400;500;700&family=Noto+Serif+HK:wght@600;900&display=swap">
+<style>
+/* Layout: lecture follows its own 4 parts; reading column 44rem, interactive figures 68rem. Dark-only by choice (3Blue1Brown slate). */
+:root{
+  color-scheme: dark;
+  --bg:#0e1419; --panel:#141c23; --panel2:#18222b; --line:#26323c; --fg:#ece8df; --mute:#94a1ac;
+  --blue:#58c4dd; --yellow:#f4d35e; --gold:#f0ac5f; --red:#fc6255; --teal:#5cd0b3; --purple:#b189c9;
+  --f-display:"Noto Serif HK","Songti TC",Georgia,serif;
+  --f-body:"Noto Sans HK","PingFang HK","Microsoft JhengHei",system-ui,sans-serif;
+  --f-math:"Crimson Pro","Times New Roman",serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16.5px;line-height:1.75;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.col{max-width:44rem;margin-inline:auto;width:100%}
+.wide{max-width:68rem;margin-inline:auto;width:100%}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;font-weight:900}
+h1{font-size:clamp(2rem,5.6vw,3.3rem);line-height:1.15}
+h2{font-size:clamp(1.55rem,3.8vw,2.15rem);line-height:1.3}
+h3{font-size:1.18rem;font-weight:600;line-height:1.4}
+p,ul,ol{margin:0}
+ul,ol{padding-left:1.3rem;display:flex;flex-direction:column;gap:.35rem}
+.flow{display:flex;flex-direction:column;gap:1rem}
+.flow>*{min-width:0;max-width:100%}
+.eyebrow{font-family:var(--f-mono);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.mute{color:var(--mute)}
+.en{font-family:var(--f-body);font-weight:500;color:#cfe3ea}
+.m{font-family:var(--f-math);font-style:italic;font-size:1.17em;white-space:nowrap}
+.eq{font-family:var(--f-math);font-style:italic;font-size:clamp(1.18rem,3.2vw,1.5rem);text-align:center;overflow-x:auto;white-space:nowrap;padding:.35rem 0}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .12em;line-height:1.1}
+.frac>span:first-child{border-bottom:1px solid currentColor;padding:0 .2em}
+.frac>span{font-size:.86em}
+.cP{color:var(--blue)} .cZ{color:var(--teal)} .cK{color:var(--yellow)} .cL{color:var(--red)} .cC{color:var(--gold)}
+.hero{padding-block:2.4rem 1rem;display:flex;flex-direction:column;gap:1.1rem}
+.lede{font-size:1.06rem;color:var(--mute)}
+.toc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.toc a{background:var(--panel);padding:.8rem 1rem;color:var(--fg);text-decoration:none;display:flex;flex-direction:column;gap:.15rem;min-width:0}
+.toc a:hover{background:var(--panel2)}
+@media (max-width:640px){.toc{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.toc b{font-family:var(--f-mono);font-size:.74rem;color:var(--teal);letter-spacing:.08em;font-weight:600}
+.toc span{font-size:.92rem}
+.part{padding-block:4rem 0;display:flex;flex-direction:column;gap:2.2rem}
+.part>*{min-width:0}
+.part>header{border-top:1px solid var(--line);padding-top:1.4rem}
+figure{margin:0;display:flex;flex-direction:column;gap:.6rem}
+canvas.fig{display:block;width:100%;max-width:100%;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.ar169{aspect-ratio:16/9} .ar21{aspect-ratio:2/1} .ar52{aspect-ratio:5/2} .ar31{aspect-ratio:3/1}
+@media (max-width:600px){.ar21,.ar52{aspect-ratio:4/3}.ar31{aspect-ratio:16/9}}
+figcaption{font-size:.87rem;color:var(--mute)}
+.ctl{display:flex;flex-wrap:wrap;gap:.7rem 1.4rem;align-items:center;padding:.75rem .9rem;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.ctl label{display:flex;align-items:center;gap:.6rem;font-size:.88rem;color:var(--mute);flex:1 1 15rem;min-width:0}
+.ctl output{font-family:var(--f-mono);color:var(--fg);min-width:5.2rem;text-align:right;font-size:.86rem}
+input[type=range]{flex:1;min-width:0;accent-color:var(--yellow)}
+button{font:inherit;font-size:.88rem;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:5px;padding:.38rem .85rem;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button[aria-pressed=true]{background:#1d2a33;border-color:var(--blue)}
+button.primary{border-color:var(--yellow);color:var(--yellow)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.seg button{border:0;border-radius:0;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.ro{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.ro>div{background:var(--panel);padding:.55rem .85rem;display:flex;flex-direction:column;min-width:0}
+.ro .k{font-family:var(--f-mono);font-size:.72rem;color:var(--mute)}
+.ro .v{font-family:var(--f-mono);font-size:1.02rem;font-variant-numeric:tabular-nums}
+.aha{border-left:3px solid var(--yellow);padding:.15rem 0 .15rem 1rem}
+.note{font-size:.87rem;color:var(--mute);border:1px dashed var(--line);border-radius:6px;padding:.7rem .9rem}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(12.5rem,1fr));gap:.8rem}
+.card{border:1px solid var(--line);border-radius:6px;padding:.9rem 1rem;display:flex;flex-direction:column;gap:.4rem;background:var(--panel);min-width:0}
+.card h3{font-size:1.02rem}
+.card .eq{font-size:1.15rem;text-align:left}
+table{border-collapse:collapse;width:100%;font-size:.9rem;min-width:36rem}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:6px}
+th,td{padding:.55rem .8rem;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--f-mono);font-size:.74rem;letter-spacing:.06em;color:var(--mute);font-weight:600;background:var(--panel2)}
+tr:last-child td{border-bottom:0}
+td.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.check li::marker{color:var(--red)}
+footer{padding-block:3.5rem 0;font-size:.82rem;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header class="col hero">
+  <span class="eyebrow">CHEN10031 · Process Fluid Flow · Week 8</span>
+  <h1>Bernoulli 嘅四個應用</h1>
+  <p class="lede">今個星期由一條方程出發，解三類問題：一個水缸流幾快、要幾耐流清，同埋點樣用壓力差去量流速同流量。下面每個圖都可以拉、可以撳。</p>
+  <p class="eq"><span class="frac"><span class="cP">p</span><span>ρg</span></span> + <span class="cZ">h</span> + <span class="frac"><span class="cK">u²</span><span>2g</span></span> = constant</p>
+  <div class="toc">
+    <a href="#part1"><b>PART 1</b><span>Bernoulli + continuity，三種寫法</span></a>
+    <a href="#part2"><b>PART 2</b><span>Tank：constant level 同 emptying</span></a>
+    <a href="#part3"><b>PART 3</b><span>Stagnation pressure 同 Pitot tube</span></a>
+    <a href="#part4"><b>PART 4</b><span>Orifice meter 對 Venturi meter</span></a>
+  </div>
+  <p class="note">兩個 <span class="en">Lecture ILO</span>：(1) 用 Bernoulli 分析 tank 嘅流動；(2) 將 Bernoulli 用喺 flow measurement device 嘅計算。</p>
+</header>
+
+<main>
+<!-- ================= PART 1 ================= -->
+<section class="wide part" id="part1">
+  <header class="col flow" style="gap:.4rem">
+    <span class="eyebrow">Part 1 · Applying Bernoulli’s equation</span>
+    <h2>一條方程，三種單位</h2>
+  </header>
+  <div class="col flow">
+    <p>所有題目都係兩條方程夾埋用：</p>
+    <ul>
+      <li><b>Conservation of mass</b>（<span class="en">continuity</span>）：<span class="m">ṁ = ρAu = constant</span>。液體係 <span class="en">incompressible</span>，所以 <span class="m">A₁u₁ = A₂u₂</span>。管徑細一半，流速快四倍。</li>
+      <li><b>Conservation of energy</b>（<span class="en">Bernoulli</span>）：沿住同一條 <span class="en">streamline</span>，三種能量加埋係常數。</li>
+    </ul>
+    <p>每一項都叫做 <span class="en">head</span>，單位係米：<span class="cP en">pressure head</span> <span class="m">p/ρg</span>、<span class="cZ en">potential head</span> <span class="m">h</span>、<span class="cK en">velocity head</span> <span class="m">u²/2g</span>。成條方程乘 <span class="m">g</span>，就變成 <span class="en">energy per unit mass</span>（J/kg）；再乘 <span class="m">ρ</span>，就係 <span class="en">energy per unit volume</span>（Pa）。三種寫法講緊同一樣嘢，只係單位唔同。</p>
+  </div>
+  <figure>
+    <canvas class="fig ar21" id="cvP1" aria-label="斜管：點 1 低而闊，點 2 高而窄；兩點的能量堆疊柱"></canvas>
+    <div class="ctl">
+      <label for="qP1">流量 Q <input type="range" id="qP1" min="0" max="14" step="0.05" value="10"><output id="qP1o">10.0 L/s</output></label>
+      <div class="seg" role="group" aria-label="單位">
+        <button data-u="w" aria-pressed="true">per unit weight (m)</button>
+        <button data-u="m" aria-pressed="false">per unit mass (J/kg)</button>
+        <button data-u="v" aria-pressed="false">per unit volume (Pa)</button>
+      </div>
+    </div>
+    <figcaption>D₁ = 100 mm，D₂ = 50 mm，點 2 比點 1 高 3 m，p₁ = 60 kPa（gauge），水。兩支柱嘅總高度永遠一樣，因為冇 loss；轉單位只係將成支柱放大或者縮細。</figcaption>
+  </figure>
+  <div class="col flow">
+    <p class="aha">Q 越大，點 2 嘅 <span class="cK">velocity head</span> 就越大，<span class="cP">pressure head</span> 要讓位。噴香水嘅 <span class="en">atomiser</span>、本生燈吸空氣、地鐵列車經過時月台嗰陣「吸力」、機翼上面流得快壓力低，全部都係呢個 trade-off。</p>
+  </div>
+</section>
+
+<!-- ================= PART 2 ================= -->
+<section class="wide part" id="part2">
+  <header class="col flow" style="gap:.4rem">
+    <span class="eyebrow">Part 2 · Tanks & deviations from ideality</span>
+    <h2>水缸流幾快？幾耐流清？</h2>
+  </header>
+  <div class="col flow">
+    <h3>Constant level tank（steady state）</h3>
+    <p>點 1 揀喺水面，點 2 揀喺出口。四個假設令方程大幅簡化：</p>
+    <ul>
+      <li><span class="m">u₁ ≈ 0</span>，因為 <span class="m">A₁ ≫ A₂</span>，水面落得好慢</li>
+      <li><span class="m">h₂ = 0</span>，揀做 <span class="en">datum</span></li>
+      <li><span class="m">p₁ = p₂ = p<sub>atm</sub></span>，兩點都對住大氣，所以 gauge pressure 係 0</li>
+    </ul>
+    <p class="eq">h₁ = <span class="frac"><span>u₂²</span><span>2g</span></span> ⟹ u₂ = √(2gh₁)　　Q<sub>ideal</sub> = A₂√(2gh₁)</p>
+    <p>即係 <span class="en">Torricelli</span>：出口流速等於由 <span class="m">h₁</span> 高自由落體落嚟嘅速度。</p>
+    <h3>Real flow：C<sub>c</sub>、C<sub>v</sub>、C<sub>D</sub></h3>
+    <p>Bernoulli 只適用於 <span class="en">ideal（inviscid、frictionless）</span>、<span class="en">incompressible</span>、<span class="en">steady</span> 嘅 flow。真實出口有兩個偏差：</p>
+    <ul>
+      <li><b class="cC">Contraction coefficient C<sub>c</sub></b> = <span class="m">A<sub>j</sub>/A<sub>h</sub> = (d<sub>j</sub>/d<sub>h</sub>)²</span>：水柱出咗口之後會再收窄（<span class="en">vena contracta</span>），所以實際流過嘅面積細過個孔。</li>
+      <li><b class="cC">Velocity coefficient C<sub>v</sub></b>（typical 0.98）：<span class="en">viscous effect</span> 同 <span class="en">eddies</span> 令實際流速慢過 Bernoulli 預測。</li>
+    </ul>
+    <p class="eq">Q = C<sub>D</sub> A₂ √(2gh₁)，　C<sub>D</sub> = C<sub>c</sub> × C<sub>v</sub> ≈ 0.6 – 0.7</p>
+    <p class="note">講義提醒：呢度 <span class="m">C<sub>D</sub> = C<sub>c</sub>C<sub>v</sub></span>，但一般情況唔係咁計，<span class="m">C<sub>D</sub></span> 通常要查實驗圖表。</p>
+  </div>
+  <div class="grid3">
+    <div class="card"><h3>Sharp-edged（斜角）</h3><p class="mute">流線由四面八方急轉入孔，出口後收窄</p><p class="m cC">C<sub>c</sub> ≈ 0.61</p></div>
+    <div class="card"><h3>Rounded（bell-mouth）</h3><p class="mute">入口圓滑，流線順住壁面，幾乎唔收窄</p><p class="m cC">C<sub>c</sub> ≈ 1.0</p></div>
+    <div class="card"><h3>Short tube flush</h3><p class="mute">平口短管，流線喺入口轉角分離</p><p class="m cC">C<sub>c</sub> ≈ 0.61</p></div>
+    <div class="card"><h3>Re-entrant（Borda）</h3><p class="mute">管伸入缸內，流體連背後都要兜轉入嚟</p><p class="m cC">C<sub>c</sub> ≈ 0.50</p></div>
+  </div>
+
+  <div class="col flow">
+    <h3>Emptying tank（unsteady state）</h3>
+    <p>停咗入水，水位 <span class="m">h</span> 會隨時間跌。用 <span class="en">unsteady mass balance</span>：入 − 出 = 累積。</p>
+    <p class="eq">−ρA₂C<sub>D</sub>√(2gh) = ρA₁ <span class="frac"><span>dh</span><span>dt</span></span> ⟹ ∫<span class="frac"><span>dh</span><span>√h</span></span> = −<span class="frac"><span>A₂C<sub>D</sub>√(2g)</span><span>A₁</span></span>∫dt</p>
+    <p class="eq">t<sub>e</sub> = <span class="frac"><span>2A₁</span><span>A₂C<sub>D</sub>√(2g)</span></span> √h₁</p>
+  </div>
+  <figure>
+    <canvas class="fig ar52" id="cvTank" aria-label="水缸動畫及水位對時間曲線"></canvas>
+    <div class="ctl">
+      <div class="seg" role="group" aria-label="模式"><button id="mConst" aria-pressed="false">Constant level</button><button id="mEmpty" aria-pressed="true">Emptying</button></div>
+      <button class="primary" id="tankPlay">▶ 開始放水</button>
+      <label for="h1S">h₁ <input type="range" id="h1S" min="0.2" max="2" step="0.01" value="1"><output id="h1O">1.00 m</output></label>
+      <label for="d2S">出口 d₂ <input type="range" id="d2S" min="10" max="40" step="0.5" value="20"><output id="d2O">20 mm</output></label>
+      <label for="cdS">C<sub>D</sub> <input type="range" id="cdS" min="0.5" max="1" step="0.01" value="0.61"><output id="cdO">0.61</output></label>
+    </div>
+    <div class="ro" id="tankRo"></div>
+    <figcaption>水缸直徑 D₁ = 0.5 m。曲線係 h(t) = (√h₁ − kt)²，k = A₂C<sub>D</sub>√(2g)/(2A₁)。黃點標住 t = t<sub>e</sub>/2。</figcaption>
+  </figure>
+  <p class="col aha">√h 係隨時間直線咁跌，所以頭一半時間已經流走 ¾ 嘅水位，最後 ¼ 嘅水位要用多一半時間。水位越低，推水出去嘅 head 越細，所以越流越慢。</p>
+  <div class="col note">另外兩種 deviation：<b>real flow</b> 加 head loss 項 <span class="m">Δh<sub>f</sub></span>，之後學 pipeline 會成日用；<b>compressible flow</b> 要分開寫 <span class="m">ρ₁、ρ₂</span>。兩者都係將 Bernoulli 改成：<span class="m">p₁/ρ₁g + h₁ + u₁²/2g = p₂/ρ₂g + h₂ + u₂²/2g + Δh<sub>f</sub></span>。</div>
+</section>
+
+<!-- ================= PART 3 ================= -->
+<section class="wide part" id="part3">
+  <header class="col flow" style="gap:.4rem">
+    <span class="eyebrow">Part 3 · Flow measurement I</span>
+    <h2>將流體煞停，就量到佢幾快</h2>
+  </header>
+  <div class="col flow">
+    <p>寫成 <span class="en">per unit volume</span>，每一項都係壓力：</p>
+    <ul>
+      <li><span class="cP">p</span>：<b>static pressure</b>，跟住流體一齊郁嘅時候感受到嘅壓力</li>
+      <li><span class="cK">ρu²/2</span>：<b>dynamic pressure</b>（<span class="en">velocity pressure</span>）</li>
+      <li><span class="cZ">ρgh</span>：<b>hydrostatic pressure</b></li>
+    </ul>
+    <p>中間嗰條 streamline 撞落物體前端，流速跌到 0，呢點叫 <b>stagnation point</b>。動能全部變成壓力：</p>
+    <p class="eq">p₂ = p₁ + ½ρu₁²　（<span style="font-style:normal">p₂ = </span><b style="font-style:normal">stagnation pressure</b>，p₂ &gt; p₁）</p>
+    <p>你喺車窗伸隻手出去，感覺到嘅推力有一部分就係嚟自呢個 stagnation，叫做 <span class="en">pressure drag</span>。</p>
+    <h3>Pitot-static tube</h3>
+    <p>前面個孔對正水流，量 <span class="en">stagnation pressure</span> <span class="m">p₂</span>；側邊幾個孔量 <span class="en">static pressure</span> <span class="m">p₃</span>。兩條管接落 U-tube manometer，入面係密度 <span class="m">ρ<sub>F</sub></span> 嘅 manometer fluid。同一水平面上嘅壓力相等：</p>
+    <p class="eq">p₂ − p₃ = ½ρu² = (ρ<sub>F</sub> − ρ)gΔh ⟹ u = √(2(ρ<sub>F</sub> − ρ)gΔh / ρ)</p>
+  </div>
+  <figure>
+    <canvas class="fig ar52" id="cvPitot" aria-label="Pitot tube 喺管內不同位置量度點速度，及 manometer 讀數"></canvas>
+    <div class="ctl">
+      <div class="seg" role="group" aria-label="流體"><button id="fW" aria-pressed="true">水 + 水銀 manometer</button><button id="fA" aria-pressed="false">空氣 + 水 manometer</button></div>
+      <label for="uS">平均流速 ū <input type="range" id="uS" min="0.2" max="4" step="0.01" value="2"><output id="uO">2.00 m/s</output></label>
+      <label for="rS">探頭位置 r/R <input type="range" id="rS" min="-0.95" max="0.95" step="0.01" value="0"><output id="rO">0.00</output></label>
+    </div>
+    <div class="ro" id="pitotRo"></div>
+    <figcaption>Pitot tube 量到嘅係 <b>point velocity</b>（一點嘅流速）。要知平均流速，就要沿住直徑郁個探頭，量幾個位置（lab 會做）。圖入面用 turbulent 1/7-power profile。</figcaption>
+  </figure>
+  <p class="col aha">注意係 <span class="m">ρ<sub>F</sub> − ρ</span>，唔係 <span class="m">ρ<sub>F</sub></span>：U-tube 兩邊 manometer fluid 上面都壓住被量嘅流體。量空氣嗰陣 ρ ≪ ρ<sub>F</sub>，影響好細；量水用水銀，就差成 7%（13600 對 12600）。</p>
+</section>
+
+<!-- ================= PART 4 ================= -->
+<section class="wide part" id="part4">
+  <header class="col flow" style="gap:.4rem">
+    <span class="eyebrow">Part 4 · Flow measurement II</span>
+    <h2>Orifice meter 對 Venturi meter</h2>
+  </header>
+  <div class="col flow">
+    <p>Pitot tube 將流速<b>減到 0</b>，量一點嘅 <span class="en">local velocity</span>。Orifice 同 Venturi 就相反，逼流體行窄位令佢<b>加速</b>，由壓力差計出成條管嘅 <span class="en">average velocity</span> 同流量。</p>
+    <p>點 1 喺 upstream，點 2 喺最窄位（orifice 係 <span class="en">vena contracta</span>，大約下游 ½D；Venturi 係 <span class="en">throat</span>）。Bernoulli + continuity <span class="m">u₁ = u₂A₂/A₁</span>：</p>
+    <p class="eq">u₂ = √( 2(ρ<sub>F</sub> − ρ)gΔh / ρ(1 − (A₂/A₁)²) )　　Q = A₂u₂</p>
+    <p>Orifice 有兩個問題。第一，<span class="en">vena contracta</span> 嘅面積 <span class="m">A₂</span> 唔知道，只知個孔嘅面積 <span class="m">A₀</span>，所以要用 <span class="m">A₂ = C<sub>c</sub>A₀</span>。第二，<span class="en">viscosity</span> 同 <span class="en">eddies</span> 令流速慢咗，要乘 <span class="m">C<sub>v</sub></span>。兩個併埋就係 <span class="en">discharge coefficient</span>：</p>
+    <p class="eq">Q<sub>actual</sub> = C<sub>D</sub>A₀ √( 2(p₁ − p₂) / ρ(1 − (A₀/A₁)²) )</p>
+  </div>
+  <figure>
+    <canvas class="fig ar21" id="cvMeter" aria-label="Orifice 同 Venturi 沿管道的壓力分佈"></canvas>
+    <div class="ctl">
+      <label for="dhS">Manometer Δh（水銀）<input type="range" id="dhS" min="10" max="300" step="1" value="100"><output id="dhO">100 mm</output></label>
+      <label for="bS">β = d₀/D₁ <input type="range" id="bS" min="0.3" max="0.75" step="0.01" value="0.5"><output id="bO">0.50</output></label>
+    </div>
+    <div class="ro" id="meterRo"></div>
+    <figcaption>D₁ = 50 mm，水。上下兩條管讀到同一個 Δh，但 C<sub>D</sub> 唔同，計出嚟嘅 Q 就唔同。虛線係下游恢復到嘅壓力；兩條線之間嘅差就係 <b>permanent pressure loss</b>（呢個係延伸內容，用 typical 近似值，講義冇講）。</figcaption>
+  </figure>
+  <div class="col tablewrap">
+    <table>
+      <thead><tr><th></th><th>Pitot tube</th><th>Orifice meter</th><th>Venturi meter</th></tr></thead>
+      <tbody>
+        <tr><td>點樣改變流速</td><td>減速到 0（stagnation）</td><td>突然收窄，加速</td><td>15–20° converging，慢慢收窄；5–7° diverging</td></tr>
+        <tr><td>量到乜</td><td>Point velocity</td><td>Average velocity / Q</td><td>Average velocity / Q</td></tr>
+        <tr><td>Vena contracta</td><td>—</td><td>有，C<sub>c</sub> &lt; 1</td><td>冇，C<sub>c</sub> = 1</td></tr>
+        <tr><td>C<sub>D</sub></td><td>—</td><td class="num">≈ 0.61</td><td class="num">≈ 0.96–0.98</td></tr>
+        <tr><td>優點 / 缺點</td><td>簡單；要做 traverse</td><td>平、易裝；壓力損失大</td><td>準、損失細；貴、長</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="col part" id="check" style="gap:1rem">
+  <header class="flow" style="gap:.4rem">
+    <span class="eyebrow">考試前檢查</span>
+    <h2>最易錯嘅六樣嘢</h2>
+  </header>
+  <ol class="check">
+    <li>Manometer 用 <span class="m">ρ<sub>F</sub> − ρ</span>，唔係 <span class="m">ρ<sub>F</sub></span>。</li>
+    <li>Orifice 公式入面係 <span class="m">(A₀/A₁)²</span>，即係 <span class="m">β⁴</span>，唔係 <span class="m">β²</span>。</li>
+    <li>Orifice 用 <span class="m">C<sub>D</sub> ≈ 0.61</span>，Venturi 用 <span class="m">C<sub>D</sub> ≈ 0.98</span>。冇乘 C<sub>D</sub>，orifice 嘅 Q 會高估成 64%。</li>
+    <li>Tank 題要寫清楚假設：<span class="m">u₁ ≈ 0</span>（因為 A₁ ≫ A₂）、datum、<span class="m">p₁ = p₂ = p<sub>atm</sub></span>。</li>
+    <li>Emptying tank 係 unsteady，唔可以直接用 <span class="m">Q × t = V</span>；要積分，答案係 <span class="m">√h₁ − √h₂</span>。</li>
+    <li>單位要統一：mm 轉 m，L/s 轉 m³/s。同一條 Bernoulli 方程，兩邊要用同一種 head（同為 gauge 或者同為 absolute）。</li>
+  </ol>
+  <p class="mute" style="font-size:.9rem">下星期：Open channel flow。Self-study：lecture notes chapter 5；Abulencia &amp; Theodore ch. 12–13、19；Holland &amp; Bragg ch. 8。</p>
+</section>
+</main>
+
+<footer class="col flow" style="gap:.4rem">
+  <p>來源：CHEN10031 Lecture W08《Applications of Bernoulli's principle》Parts 1–4。所有圖都係瀏覽器即時計出嚟。g = 9.81 m s⁻²，ρ<sub>水</sub> = 1000，ρ<sub>Hg</sub> = 13600，ρ<sub>空氣</sub> = 1.2 kg m⁻³。</p>
+</footer>
+
+<script>
+(() => {
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const C={bg:'#0e1419',panel:'#141c23',line:'#26323c',fg:'#ece8df',mute:'#94a1ac',blue:'#58c4dd',yellow:'#f4d35e',gold:'#f0ac5f',red:'#fc6255',teal:'#5cd0b3',purple:'#b189c9'};
+const MONO='12px "JetBrains Mono", ui-monospace, monospace', SANS='12px "Noto Sans HK", system-ui, sans-serif', BOLD='600 12px "JetBrains Mono", monospace', MATH='italic 17px "Crimson Pro", serif';
+const G=9.81, $=id=>document.getElementById(id);
+const lerp=(a,b,t)=>a+(b-a)*t, clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+const fmt=(x,d=0)=>x.toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
+function hexA(h,a){const n=parseInt(h.slice(1),16);return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`}
+function prep(cv){const dpr=Math.min(devicePixelRatio||1,2),r=cv.getBoundingClientRect(),w=Math.max(1,r.width),h=Math.max(1,r.height);
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);return{ctx,w,h}}
+function txt(ctx,s,x,y,col,al='left',font=MONO){ctx.font=font;ctx.fillStyle=col;ctx.textAlign=al;ctx.textBaseline='alphabetic';ctx.fillText(s,x,y)}
+function line(ctx,x1,y1,x2,y2,col,w=1,dash){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.setLineDash(dash||[]);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.setLineDash([])}
+function dot(ctx,x,y,r,f,s){ctx.beginPath();ctx.arc(x,y,r,0,7);if(f){ctx.fillStyle=f;ctx.fill()}if(s){ctx.strokeStyle=s;ctx.lineWidth=1.6;ctx.stroke()}}
+function seg(btns,cb){btns.forEach(b=>b.addEventListener('click',()=>{btns.forEach(x=>x.setAttribute('aria-pressed',x===b));cb(b)}))}
+const ro=(el,rows)=>{el.innerHTML=rows.map(([k,v,c])=>`<div><span class="k">${k}</span><span class="v"${c?` style="color:${c}"`:''}>${v}</span></div>`).join('')};
+
+/* ============ PART 1: inclined pipe + unit forms ============ */
+const qP1=$('qP1');let unit='w';
+const D1=0.1,D2=0.05,H2=3,P1g=60000,RHO=1000;
+seg([...document.querySelectorAll('#part1 .seg button')],b=>{unit=b.dataset.u;drawP1(performance.now(),true)});
+const p1parts=Array.from({length:140},()=>({s:Math.random(),f:Math.random()*2-1}));
+let lastP1=0;
+function pipePath(w,h){ // returns centre-line fn s->[x,y] and radius s->r
+  const xa=w*.04,xb=w*.25,xc=w*.42,xd=w*.62, yLow=h*.72, yHigh=h*.28, R1=h*.11, R2=R1*.5;
+  const L1=xb-xa, L2=Math.hypot(xc-xb,yLow-yHigh), L3=xd-xc, Lt=L1+L2+L3;
+  const at=s=>{const d=s*Lt; if(d<L1) return [xa+d,yLow,R1]; if(d<L1+L2){const t=(d-L1)/L2;return [lerp(xb,xc,t),lerp(yLow,yHigh,t),lerp(R1,R2,smooth(0,1,t))]} return [xc+(d-L1-L2),yHigh,R2]};
+  return {at,xa,xd,yLow,yHigh,R1,R2,ang:Math.atan2(yLow-yHigh,xc-xb)};
+}
+function drawP1(t,once){
+  const dt=Math.min(.05,(t-lastP1)/1000||0);lastP1=t;
+  const Q=+qP1.value/1000;$('qP1o').textContent=(Q*1000).toFixed(1)+' L/s';
+  const u1=Q/(Math.PI*D1*D1/4),u2=Q/(Math.PI*D2*D2/4);
+  const k1=u1*u1/2/G,k2=u2*u2/2/G,ph1=P1g/RHO/G,Ht=ph1+k1,ph2=Ht-H2-k2; // heads
+  const {ctx,w,h}=prep($('cvP1')),P=pipePath(w,h);
+  // pipe walls
+  [-1,1].forEach(sg=>{ctx.strokeStyle=hexA(C.fg,.55);ctx.lineWidth=1.5;ctx.beginPath();for(let k=0;k<=120;k++){const [x,y,r]=P.at(k/120);const nx=k/120>0.2&&k/120<0.55?Math.sin(P.ang):0,ny=k/120>0.2&&k/120<0.55?Math.cos(P.ang):1;const X=x+sg*r*nx*0, Y=y+sg*r;k?ctx.lineTo(X,Y):ctx.moveTo(X,Y)}ctx.stroke()});
+  // particles
+  const sp=Q*1000*0.004;
+  p1parts.forEach(p=>{const [x,y,r]=P.at(p.s);const v=(P.R1/r)**2;p.s+=sp*v*dt*(once?0:1);if(p.s>1){p.s-=1;p.f=Math.random()*2-1}
+    const len=clamp(v*sp*60,1,18);ctx.strokeStyle=hexA(C.blue,.75);ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x-len,y+p.f*r*.85);ctx.lineTo(x,y+p.f*r*.85);ctx.stroke()});
+  // datum & points
+  line(ctx,P.xa,P.yLow+P.R1+14,P.xd,P.yLow+P.R1+14,hexA(C.fg,.4),1,[4,4]);txt(ctx,'datum',P.xa,P.yLow+P.R1+28,C.mute);
+  const [x1,y1]=P.at(.08),[x2,y2]=P.at(.93);dot(ctx,x1,y1,5,C.yellow);dot(ctx,x2,y2,5,C.yellow);
+  txt(ctx,'1',x1-4,y1-P.R1-6,C.yellow,'center',BOLD);txt(ctx,'2',x2,y2-P.R2-8,C.yellow,'center',BOLD);
+  txt(ctx,`u₁ = ${u1.toFixed(2)} m/s`,x1+10,y1+P.R1+40,C.fg);txt(ctx,`u₂ = ${u2.toFixed(2)} m/s`,x2-60,y2-P.R2-26,C.fg);
+  line(ctx,P.xd+8,P.yHigh,P.xd+8,P.yLow,hexA(C.teal,.7),1);txt(ctx,'Δh = 3 m',P.xd+14,(P.yHigh+P.yLow)/2,C.teal);
+  // bars
+  const f=unit==='w'?1:unit==='m'?G:RHO*G, un=unit==='w'?'m':unit==='m'?'J/kg':'Pa';
+  const bx0=w*.74,bw=w*.08,gap=w*.04,T=h*.14,B=h*.86,maxH=Ht*1.12,Y=v=>B-(B-T)*v/maxH;
+  const stack=(x,parts,lab)=>{let acc=0;parts.forEach(([v,col,nm])=>{if(v<=0)return;const y0=Y(acc),y1=Y(acc+v);ctx.fillStyle=hexA(col,.82);ctx.fillRect(x,y1,bw,y0-y1);if(y0-y1>15)txt(ctx,nm,x+bw/2,(y0+y1)/2+4,C.bg,'center',BOLD);acc+=v});txt(ctx,lab,x+bw/2,B+16,C.mute,'center',SANS)};
+  stack(bx0,[[ph1,C.blue,'p'],[0,C.teal,'z'],[k1,C.yellow,'u²']],'點 1');
+  stack(bx0+bw+gap,[[Math.max(ph2,0),C.blue,'p'],[H2,C.teal,'h'],[k2,C.yellow,'u²']],'點 2');
+  line(ctx,bx0-6,Y(Ht),bx0+2*bw+gap+6,Y(Ht),C.fg,1.2,[4,3]);
+  const show=v=>unit==='v'?fmt(v*f)+' '+un:(v*f).toFixed(unit==='w'?2:1)+' '+un;
+  txt(ctx,'總 = '+show(Ht),bx0+bw+gap/2,Y(Ht)-8,C.fg,'center');
+  txt(ctx,`點 2：p ${show(ph2)} · h ${show(H2)} · u² ${show(k2)}`,w-10,h-8,C.mute,'right');
+  if(ph2<0) txt(ctx,'p₂ < 0 gauge：要小心 cavitation',bx0,T-6,C.red,'left',SANS);
+  if(!RM&&!once) requestAnimationFrame(drawP1);
+}
+qP1.addEventListener('input',()=>{if(RM)drawP1(0,true)});
+
+/* ============ PART 2: tank ============ */
+const h1S=$('h1S'),d2S=$('d2S'),cdS=$('cdS'),play=$('tankPlay');
+const DT=0.5, A1t=Math.PI*DT*DT/4;
+let mode='empty', running=false, tSim=0, lastT=0;
+const drops=Array.from({length:60},()=>({y:Math.random(),x:Math.random()*2-1}));
+function tankParams(){const h1=+h1S.value,d2=+d2S.value/1000,CD=+cdS.value,A2=Math.PI*d2*d2/4,k=A2*CD*Math.sqrt(2*G)/(2*A1t),te=Math.sqrt(h1)/k;return{h1,d2,CD,A2,k,te}}
+function hAt(p,t){if(mode==='const')return p.h1;const s=Math.sqrt(p.h1)-p.k*t;return s>0?s*s:0}
+function updTankUI(){const p=tankParams();$('h1O').textContent=p.h1.toFixed(2)+' m';$('d2O').textContent=(p.d2*1000).toFixed(1)+' mm';$('cdO').textContent=p.CD.toFixed(2);
+  const h=hAt(p,tSim),u=p.CD*Math.sqrt(2*G*h),Q=p.A2*u;
+  ro($('tankRo'),[['h（而家）',h.toFixed(3)+' m'],['u₂ = C_D√(2gh)',u.toFixed(2)+' m/s'],['Q',(Q*1000).toFixed(3)+' L/s'],
+    mode==='const'?['ideal Q (C_D = 1)',(p.A2*Math.sqrt(2*G*p.h1)*1000).toFixed(3)+' L/s']:['t_e 流清時間',fmt(p.te)+' s ≈ '+(p.te/60).toFixed(1)+' min',C.yellow],
+    mode==='const'?['t（流咗）','—']:['t',fmt(tSim)+' s']]);}
+function drawTank(now){
+  const dt=Math.min(.05,(now-lastT)/1000||0);lastT=now;const p=tankParams();
+  if(running&&mode==='empty'){tSim+=dt*p.te/8; if(tSim>=p.te){tSim=p.te;running=false;play.textContent='↺ 再嚟一次'}}
+  const {ctx,w,h}=prep($('cvTank'));const narrow=w<560;
+  const tx0=w*.05,tw=narrow?w*.34:w*.24,tT=h*.12,tB=h*.72,Hmax=2.1, Yh=v=>tB-(tB-tT)*v/Hmax;
+  const hc=hAt(p,tSim), u=p.CD*Math.sqrt(2*G*hc);
+  // water
+  ctx.fillStyle=hexA(C.blue,.35);ctx.fillRect(tx0,Yh(hc),tw,tB-Yh(hc));
+  line(ctx,tx0,Yh(hc),tx0+tw,Yh(hc),C.blue,2);
+  ctx.strokeStyle=hexA(C.fg,.6);ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(tx0,tT-8);ctx.lineTo(tx0,tB);ctx.lineTo(tx0+tw,tB);ctx.lineTo(tx0+tw,tT-8);ctx.stroke();
+  // outlet
+  const ow=clamp(p.d2*1000*.5,4,22),ox=tx0+tw/2;ctx.fillStyle=C.panel;ctx.fillRect(ox-ow/2,tB-2,ow,4);
+  // jet with vena contracta
+  if(hc>1e-3){const jl=h-tB-8, cc=Math.sqrt(clamp(p.CD/0.98,0.3,1));ctx.fillStyle=hexA(C.blue,.55);ctx.beginPath();
+    for(let k=0;k<=20;k++){const s=k/20,wd=ow/2*lerp(1,cc,smooth(0,.3,s))*(1/Math.sqrt(1+s*2));ctx.lineTo(ox-wd,tB+s*jl)}
+    for(let k=20;k>=0;k--){const s=k/20,wd=ow/2*lerp(1,cc,smooth(0,.3,s))*(1/Math.sqrt(1+s*2));ctx.lineTo(ox+wd,tB+s*jl)}ctx.fill();
+    drops.forEach(d=>{d.y+=dt*(u*.6+.2)*(RM?0:1);if(d.y>1)d.y-=1;ctx.fillStyle=hexA(C.fg,.6);ctx.fillRect(ox+d.x*ow*.3,tB+d.y*jl,1.5,4)})}
+  // inflow for constant mode
+  if(mode==='const'){line(ctx,tx0+tw*.15,tT-30,tx0+tw*.15,Yh(hc),hexA(C.blue,.8),4);txt(ctx,'入水 = 出水',tx0+tw*.15+8,tT-16,C.blue,'left',SANS)}
+  // h arrow
+  line(ctx,tx0+tw+10,Yh(hc),tx0+tw+10,tB,C.teal,1.2);txt(ctx,'h = '+hc.toFixed(2)+' m',tx0+tw+16,(Yh(hc)+tB)/2,C.teal);
+  // plot
+  const L=narrow?w*.5:w*.42,Rr=16,T=h*.1,B=h*.84,pw=w-L-Rr,ph=B-T,tmax=Math.max(p.te,1);
+  const X=t=>L+pw*t/tmax,Y=v=>B-ph*v/Hmax;
+  [0,0.5,1,1.5,2].forEach(v=>{line(ctx,L,Y(v),L+pw,Y(v),C.line);txt(ctx,v.toFixed(1),L-6,Y(v)+4,C.mute,'right')});
+  [0,.25,.5,.75,1].forEach(f=>txt(ctx,fmt(f*tmax),X(f*tmax),B+16,C.mute,'center'));
+  txt(ctx,'t (s)',L+pw,B+32,C.mute,'right');txt(ctx,'h (m)',L+4,T-4,C.mute);
+  if(mode==='const'){line(ctx,L,Y(p.h1),L+pw,Y(p.h1),C.blue,2.4);txt(ctx,'steady：h、u₂、Q 全部唔變',L+pw/2,Y(p.h1)-10,C.blue,'center',SANS)}
+  else{
+    ctx.strokeStyle=C.blue;ctx.lineWidth=2.4;ctx.beginPath();for(let k=0;k<=100;k++){const t=k/100*p.te;const x=X(t),y=Y(hAt(p,t));k?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();
+    // linear tangent comparison
+    line(ctx,X(0),Y(p.h1),X(p.te/2),Y(0),hexA(C.red,.6),1.2,[5,4]);
+    txt(ctx,'若果 Q 恆定（錯）',X(p.te/2)-4,Y(0)-6,C.red,'right',SANS);
+    const th=p.te/2;dot(ctx,X(th),Y(p.h1/4),5,C.yellow);txt(ctx,'t_e/2 → h₁/4',X(th)+8,Y(p.h1/4)-8,C.yellow,'left',BOLD);
+    dot(ctx,X(tSim),Y(hc),5.5,C.fg);
+  }
+  updTankUI();
+  if(running&&!RM) requestAnimationFrame(drawTank); else if(!RM) requestAnimationFrame(drawTank);
+}
+play.addEventListener('click',()=>{if(mode==='const'){mode='empty';$('mConst').setAttribute('aria-pressed','false');$('mEmpty').setAttribute('aria-pressed','true')}
+  const p=tankParams();if(tSim>=p.te-1e-6||!running){if(tSim>=p.te-1e-6)tSim=0;running=true;play.textContent='⏸ 暫停'}else{running=false;play.textContent='▶ 繼續'}
+  if(RM){tSim=p.te/2;running=false;drawTank(0)}});
+seg([$('mConst'),$('mEmpty')],b=>{mode=b.id==='mConst'?'const':'empty';running=false;tSim=0;play.textContent='▶ 開始放水';if(RM)drawTank(0)});
+[h1S,d2S,cdS].forEach(e=>e.addEventListener('input',()=>{tSim=0;running=false;play.textContent='▶ 開始放水';if(RM)drawTank(0)}));
+
+/* ============ PART 3: Pitot ============ */
+const uS=$('uS'),rS=$('rS');let fluid='w';
+const FL={w:{rho:1000,rhoF:13600,nm:'水',mf:'水銀',umax:4},a:{rho:1.2,rhoF:1000,nm:'空氣',mf:'水',umax:40}};
+seg([$('fW'),$('fA')],b=>{fluid=b.id==='fW'?'w':'a';const F=FL[fluid];uS.max=F.umax;uS.min=F.umax/20;uS.step=F.umax/400;uS.value=F.umax/2;drawPitot()});
+const prof=r=>(1-Math.abs(r))**(1/7)/0.8167; // u/ubar, 1/7 power
+function drawPitot(){
+  const F=FL[fluid],ub=+uS.value,r=+rS.value,u=ub*prof(r);
+  $('uO').textContent=ub.toFixed(2)+' m/s';$('rO').textContent=r.toFixed(2);
+  const dyn=.5*F.rho*u*u, dh=dyn/((F.rhoF-F.rho)*G), dhWrong=dyn/(F.rhoF*G);
+  const {ctx,w,h}=prep($('cvPitot'));const narrow=w<560;
+  const x0=w*.04,x1=narrow?w*.62:w*.6,cy=h*.38,R=h*.26;
+  line(ctx,x0,cy-R,x1,cy-R,hexA(C.fg,.6),1.5);line(ctx,x0,cy+R,x1,cy+R,hexA(C.fg,.6),1.5);
+  // profile arrows
+  const px=x0+(x1-x0)*.18,sc=(x1-x0)*.16/ (1.25);
+  ctx.strokeStyle=C.yellow;ctx.lineWidth=2;ctx.beginPath();for(let k=0;k<=80;k++){const rr=-1+2*k/80;const x=px+prof(rr)*sc,y=cy+rr*R;k?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();
+  for(let k=-4;k<=4;k++){const rr=k/4.5;line(ctx,px,cy+rr*R,px+prof(rr)*sc-2,cy+rr*R,hexA(C.yellow,.5),1)}
+  // probe
+  const py=cy+r*R, tipx=x0+(x1-x0)*.55;
+  ctx.strokeStyle=C.fg;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(tipx,py);ctx.lineTo(tipx+(x1-x0)*.18,py);ctx.lineTo(tipx+(x1-x0)*.18,cy-R-6);ctx.stroke();
+  dot(ctx,tipx,py,4,C.red);txt(ctx,'stagnation point',tipx-6,py-10,C.red,'right',SANS);
+  line(ctx,tipx-(x1-x0)*.25,py,tipx-8,py,hexA(C.blue,.8),1.4);txt(ctx,'u = '+u.toFixed(2)+' m/s',tipx-(x1-x0)*.25,py+16,C.blue);
+  // manometer
+  const mx=narrow?w*.78:w*.76,mw=narrow?w*.12:w*.08,mT=h*.18,mB=h*.86,scale=(mB-mT)*.45/(fluid==='w'?0.065:0.12);
+  const mid=(mT+mB)/2+10,lvlL=mid+dh*scale/2,lvlR=mid-dh*scale/2;
+  ctx.strokeStyle=hexA(C.fg,.6);ctx.lineWidth=1.4;ctx.strokeRect(mx,mT,10,mB-mT);ctx.strokeRect(mx+mw,mT,10,mB-mT);ctx.strokeRect(mx,mB-10,mw+10,10);
+  ctx.fillStyle=hexA(fluid==='w'?C.mute:C.blue,.85);ctx.fillRect(mx+1,lvlL,8,mB-lvlL);ctx.fillRect(mx+mw+1,lvlR,8,mB-lvlR);ctx.fillRect(mx+1,mB-9,mw+8,8);
+  txt(ctx,'p₂ (total)',mx+5,mT-8,C.red,'center');txt(ctx,'p₃ (static)',mx+mw+5,mT-8,C.blue,'center');
+  line(ctx,mx-6,lvlL,mx+mw+18,lvlL,hexA(C.fg,.4),1,[3,3]);line(ctx,mx-6,lvlR,mx+mw+18,lvlR,hexA(C.fg,.4),1,[3,3]);
+  txt(ctx,'Δh',mx+mw+22,(lvlL+lvlR)/2+4,C.yellow,'left',MATH);
+  txt(ctx,F.mf,mx+mw/2+5,mB+16,C.mute,'center',SANS);
+  ro($('pitotRo'),[['local u',u.toFixed(2)+' m/s',C.blue],['dynamic pressure ½ρu²',fmt(dyn,1)+' Pa'],['Δh（'+F.mf+'）',(dh*1000).toFixed(1)+' mm',C.yellow],['用錯 ρ_F 嘅 Δh',(dhWrong*1000).toFixed(1)+' mm'],['u / ū',prof(r).toFixed(3)]]);
+}
+[uS,rS].forEach(e=>e.addEventListener('input',drawPitot));
+
+/* ============ PART 4: orifice vs venturi ============ */
+const dhS=$('dhS'),bS=$('bS');
+function drawMeter(){
+  const dhm=+dhS.value/1000,beta=+bS.value;$('dhO').textContent=Math.round(dhm*1000)+' mm';$('bO').textContent=beta.toFixed(2);
+  const Dp=0.05,A1=Math.PI*Dp*Dp/4,A0=A1*beta*beta,dp=(13600-1000)*G*dhm;
+  const u0=Math.sqrt(2*dp/(1000*(1-beta**4))),Qi=A0*u0,Qo=.61*Qi,Qv=.98*Qi;
+  const lossO=(1-beta**1.9)*dp, lossV=.12*dp;
+  const {ctx,w,h}=prep($('cvMeter'));const L=58,Rr=14,rows=[{nm:'Orifice meter · C_D = 0.61',col:C.gold,Q:Qo,loss:lossO,type:'o'},{nm:'Venturi meter · C_D = 0.98',col:C.teal,Q:Qv,loss:lossV,type:'v'}];
+  const rowH=h/2;
+  rows.forEach((rw,i)=>{
+    const top=i*rowH+10, pipeH=rowH*.34, cy=top+pipeH/2+14, R=pipeH/2, pw=w-L-Rr;
+    txt(ctx,rw.nm,L,top+8,rw.col,'left','600 13px "JetBrains Mono", monospace');
+    // geometry
+    const xs=L+pw*.4;
+    const rad=x=>{const s=(x-L)/pw;if(rw.type==='o')return R;// plate drawn separately
+      if(s<.3)return R; if(s<.4)return lerp(R,R*beta,smooth(.3,.4,s)); if(s<.45)return R*beta; if(s<.75)return lerp(R*beta,R,smooth(.45,.75,s)); return R};
+    ctx.strokeStyle=hexA(C.fg,.55);ctx.lineWidth=1.4;[-1,1].forEach(sg=>{ctx.beginPath();for(let k=0;k<=100;k++){const x=L+pw*k/100;const y=cy+sg*rad(x);k?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()});
+    if(rw.type==='o'){ctx.fillStyle=C.gold;ctx.fillRect(xs-3,cy-R,6,R*(1-beta));ctx.fillRect(xs-3,cy+R*beta,6,R*(1-beta));
+      // vena contracta jet + eddies
+      ctx.strokeStyle=hexA(C.blue,.6);ctx.lineWidth=1;[-1,1].forEach(sg=>{ctx.beginPath();for(let k=0;k<=60;k++){const s=k/60,x=lerp(L+pw*.28,L+pw*.95,s);const xn=(x-xs)/(pw*.1);let r=x<xs?lerp(R*.95,R*beta*.95,smooth(-1.2,0,xn)):lerp(R*beta*.95,R*beta*.75,smooth(0,.6,xn));if(x>xs+pw*.08)r=lerp(R*beta*.75,R*.95,smooth(.8,4,xn));const y=cy+sg*r;k?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()});
+      [-1,1].forEach(sg=>{ctx.strokeStyle=hexA(C.gold,.5);ctx.beginPath();ctx.ellipse(xs+pw*.09,cy+sg*R*.72,pw*.045,R*.18,0,0,7);ctx.stroke()});
+    } else {[-.5,0,.5].forEach(f=>{ctx.strokeStyle=hexA(C.blue,.6);ctx.lineWidth=1;ctx.beginPath();for(let k=0;k<=100;k++){const x=L+pw*k/100;const y=cy+f*rad(x);k?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()})}
+    // pressure profile
+    const pT=cy+R+12,pB=top+rowH-18,Y=v=>pT+(pB-pT)*(1-v);
+    const pf=s=>{ // normalised p: 1 upstream, 0 at min
+      if(rw.type==='o'){const smin=.47;if(s<.37)return 1;if(s<smin)return 1-smooth(.37,smin,s);const rec=1-rw.loss/dp;return lerp(0,rec,smooth(smin,.85,s))}
+      if(s<.3)return 1;if(s<.42)return 1-smooth(.3,.42,s);const rec=1-rw.loss/dp;return lerp(0,rec,smooth(.45,.8,s))};
+    ctx.strokeStyle=rw.col;ctx.lineWidth=2.2;ctx.beginPath();for(let k=0;k<=120;k++){const s=k/120;const x=L+pw*s,y=Y(pf(s)*.9+.05);k?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();
+    line(ctx,L,Y(.95),L+pw,Y(.95),hexA(C.fg,.3),1,[4,4]);
+    const yr=Y((1-rw.loss/dp)*.9+.05);line(ctx,L+pw*.8,yr,L+pw,yr,hexA(rw.col,.7),1,[3,3]);
+    line(ctx,L+pw-6,Y(.95),L+pw-6,yr,C.red,1.6);txt(ctx,'loss '+fmt(rw.loss)+' Pa',L+pw-10,(Y(.95)+yr)/2+4,C.red,'right');
+    txt(ctx,'p',L-14,(pT+pB)/2,C.mute,'center',MATH);
+    txt(ctx,'Δp = '+fmt(dp)+' Pa',L+pw*(rw.type==='o'?.47:.43)+8,Y(.05)+12,C.fg);
+    txt(ctx,'Q = '+(rw.Q*1000).toFixed(2)+' L/s',L+pw*.02,cy+4,C.fg,'left',BOLD);
+  });
+  ro($('meterRo'),[['Δp = (ρ_F − ρ)gΔh',fmt(dp)+' Pa'],['Q ideal (C_D = 1)',(Qi*1000).toFixed(2)+' L/s'],['Q orifice',(Qo*1000).toFixed(2)+' L/s',C.gold],['Q venturi',(Qv*1000).toFixed(2)+' L/s',C.teal],['忘記 C_D（orifice）','+'+((1/.61-1)*100).toFixed(0)+'% 高估',C.red]]);
+}
+[dhS,bS].forEach(e=>e.addEventListener('input',drawMeter));
+
+/* ============ boot ============ */
+function all(){drawP1(performance.now(),true);drawPitot();drawMeter();if(RM)drawTank(0)}
+all();
+if(!RM){requestAnimationFrame(t=>drawP1(t,false));requestAnimationFrame(drawTank)}
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(all,80)});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(all);
+})();
+</script>
