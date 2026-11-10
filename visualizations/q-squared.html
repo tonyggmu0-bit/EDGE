@@ -1,0 +1,629 @@
+<title>兩倍流量，四倍壓降？</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,500;1,400;1,500&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+HK:wght@400;500;700&family=Noto+Serif+HK:wght@600;900&display=swap">
+<style>
+/* Layout: one reading column (~44rem) like a chalk-on-slate lecture; figures break out wider (to 68rem). Dark-only by choice (3Blue1Brown look). */
+:root{
+  color-scheme: dark;
+  --bg:#0e1419; --panel:#141c23; --line:#26323c; --fg:#ece8df; --mute:#94a1ac;
+  --blue:#58c4dd; --yellow:#f4d35e; --gold:#f0ac5f; --red:#fc6255; --teal:#5cd0b3; --brown:#b08f74;
+  --f-display:"Noto Serif HK","Songti TC",Georgia,serif;
+  --f-body:"Noto Sans HK","PingFang HK","Microsoft JhengHei",system-ui,sans-serif;
+  --f-math:"Crimson Pro","Times New Roman",serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16.5px;line-height:1.75;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+.col{max-width:44rem;margin-inline:auto}
+.wide{max-width:68rem;margin-inline:auto}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;font-weight:900;letter-spacing:.01em}
+h1{font-size:clamp(2.1rem,6vw,3.6rem);line-height:1.15}
+h2{font-size:clamp(1.5rem,3.6vw,2.1rem);line-height:1.3}
+h3{font-size:1.15rem;font-weight:600}
+p{margin:0}
+.flow{display:flex;flex-direction:column;gap:1.05rem}
+.eyebrow{font-family:var(--f-mono);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+section{padding-block:3.2rem 0}
+.mute{color:var(--mute)}
+.m{font-family:var(--f-math);font-style:italic;font-size:1.18em;white-space:nowrap}
+.m .up{font-style:normal}
+.cQ{color:var(--yellow)} .cv{color:var(--blue)} .cK{color:var(--gold)} .cn{color:var(--teal)} .cp{color:var(--red)} .cRe{color:var(--brown)}
+.eq{font-family:var(--f-math);font-style:italic;font-size:clamp(1.25rem,3.4vw,1.6rem);text-align:center;padding:.4rem 0;overflow-x:auto;white-space:nowrap}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .15em;line-height:1.1}
+.frac>span:first-child{border-bottom:1px solid currentColor;padding:0 .2em}
+.frac>span{font-size:.85em}
+/* hero */
+.hero{padding-block:2.4rem 0;display:flex;flex-direction:column;gap:1.2rem}
+.hero .lede{font-size:1.08rem;color:var(--mute);max-width:40rem}
+.stage{position:relative;border:1px solid var(--line);border-radius:6px;background:linear-gradient(180deg,#0b1116,#10181f);overflow:hidden}
+.stage canvas{display:block;width:100%;aspect-ratio:16/7;max-width:100%}
+.controls{display:flex;flex-wrap:wrap;gap:.9rem 1.6rem;align-items:center;padding:.9rem 1rem;border-top:1px solid var(--line);background:var(--panel)}
+.controls label{font-size:.9rem;color:var(--mute);display:flex;align-items:center;gap:.7rem;flex:1 1 18rem;min-width:0}
+input[type=range]{flex:1;min-width:0;accent-color:var(--yellow)}
+.readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+.ro{background:var(--panel);padding:.7rem 1rem;display:flex;flex-direction:column;gap:.1rem;min-width:0}
+.ro .k{font-size:.76rem;letter-spacing:.04em;color:var(--mute);font-family:var(--f-mono)}
+.ro .v{font-family:var(--f-mono);font-size:1.08rem;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font-family:var(--f-mono);font-size:.74rem;padding:.08rem .5rem;border-radius:99px;border:1px solid currentColor}
+/* figures */
+figure{margin:0;display:flex;flex-direction:column;gap:.6rem}
+figure canvas{display:block;width:100%;max-width:100%;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+figcaption{font-size:.88rem;color:var(--mute)}
+.ar-plot{aspect-ratio:16/9}
+.ar-short{aspect-ratio:16/6}
+.btnrow{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+button{font:inherit;font-size:.9rem;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:5px;padding:.42rem .9rem;cursor:pointer;transition:border-color .2s,background .2s}
+button:hover{border-color:var(--mute)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+button[aria-pressed=true]{background:#1d2a33;border-color:var(--blue)}
+button.primary{border-color:var(--yellow);color:var(--yellow)}
+.legend{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;font-size:.85rem;color:var(--mute)}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:.4rem;border-radius:2px}
+/* data table */
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-family:var(--f-mono);font-size:.86rem;font-variant-numeric:tabular-nums;min-width:34rem}
+th,td{padding:.5rem .8rem;text-align:right;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--mute);font-size:.76rem;letter-spacing:.06em}
+th:first-child,td:first-child{text-align:left}
+tr:last-child td{border-bottom:0}
+tr.hot td{color:var(--red)}
+/* callout */
+.aha{border-left:3px solid var(--yellow);padding:.2rem 0 .2rem 1rem;font-size:1.04rem}
+/* reliability lab */
+.lab{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:1.2rem;align-items:start}
+@media (max-width:760px){.lab{grid-template-columns:1fr}}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.stats .ro{padding:.6rem .8rem}
+.verdict{grid-column:1/-1}
+.bars{display:flex;flex-direction:column;gap:.55rem}
+.bar{display:grid;grid-template-columns:8.5rem minmax(0,1fr) 6.5rem;gap:.7rem;align-items:center;font-size:.88rem}
+.bar .track{height:14px;background:#0f161c;border-radius:3px;position:relative;overflow:hidden}
+.bar .fill{position:absolute;inset:0 auto 0 0;border-radius:3px}
+.bar .num{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:right}
+@media (max-width:520px){.bar{grid-template-columns:6.2rem minmax(0,1fr) 5.4rem;font-size:.8rem}}
+/* thermo */
+.devices{display:flex;flex-wrap:wrap;gap:.5rem}
+.sfee{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.4rem .6rem;font-family:var(--f-math);font-style:italic;font-size:clamp(1.25rem,3.6vw,1.75rem);padding:1.2rem .6rem;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.term{padding:.05rem .45rem;border-radius:4px;transition:opacity .5s,transform .5s,filter .5s;position:relative;display:inline-block}
+.term.zero{opacity:.22;transform:scale(.86);filter:blur(.4px)}
+.term.zero::after{content:"0";position:absolute;left:50%;top:-1.05em;transform:translateX(-50%);font-size:.6em;color:var(--red);font-style:normal;font-family:var(--f-mono)}
+.op{color:var(--mute);font-style:normal}
+.devout{display:flex;flex-direction:column;gap:.7rem;padding:1rem 1.1rem;border:1px solid var(--line);border-radius:6px;min-height:9rem}
+.devout .res{font-family:var(--f-math);font-style:italic;font-size:1.35rem;color:var(--yellow);overflow-x:auto;white-space:nowrap}
+.devout .ex{font-family:var(--f-mono);font-size:.84rem;color:var(--mute);white-space:pre-wrap;overflow-x:auto}
+footer{padding-block:3.5rem 0;font-size:.82rem;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header class="col hero">
+  <span class="eyebrow">CHEN10051 · Experiment 11 · Severe reduction</span>
+  <h1>兩倍流量，<br>四倍壓降？</h1>
+  <p class="lede">課本話 <span class="m"><span class="cp">Δp</span> ∝ <span class="cQ">Q</span>²</span>。你喺 HM 150.29 量咗六組數據，答案係：流量加倍，壓降只係大約 <b style="color:var(--yellow)">3.3 倍</b>。呢一頁用你自己嘅數據，一步步睇清楚點解。</p>
+</header>
+
+<div class="wide" style="padding-top:1.4rem">
+  <div class="stage">
+    <canvas id="pipe" aria-label="管道突然收窄的動畫：水由大管流入細管，兩支壓力計顯示上游同下游水位"></canvas>
+    <div class="controls">
+      <label for="qSlider">流量 <span class="m cQ">Q</span>
+        <input type="range" id="qSlider" min="1.5" max="10" step="0.01" value="5">
+        <span id="qLabel" style="font-family:var(--f-mono);color:var(--yellow);min-width:6.5rem;text-align:right">5.00 L/min</span>
+      </label>
+      <span id="regime" class="pill" style="color:var(--teal)">湍流 turbulent</span>
+    </div>
+    <div class="readouts">
+      <div class="ro"><span class="k">流速 v (17 mm)</span><span class="v cv" id="roV">–</span></div>
+      <div class="ro"><span class="k">Reynolds 數</span><span class="v cRe" id="roRe">–</span></div>
+      <div class="ro"><span class="k">Δp · 你嘅數據 (n=1.71)</span><span class="v" id="roP1" style="color:var(--blue)">–</span></div>
+      <div class="ro"><span class="k">Δp · 課本 (n=2)</span><span class="v" id="roP2" style="color:var(--red)">–</span></div>
+    </div>
+  </div>
+</div>
+
+<main>
+<section class="col flow">
+  <span class="eyebrow">§1 · 由能量講起</span>
+  <h2>點解課本預測係 Q²？</h2>
+  <p>水經過收窄位，部分機械能變成渦流同熱，以 head loss 嘅形式消失。Fitting 嘅損失通常寫成「動能頭嘅 <span class="m cK">K</span> 倍」：</p>
+  <p class="eq"><span>h<sub>L</sub></span> = <span class="cK">K</span> <span class="frac"><span><span class="cv">v</span>²</span><span>2g</span></span>
+    &nbsp;⟹&nbsp; <span class="cp">Δp</span> = ρg h<sub>L</sub> = <span class="frac"><span>1</span><span>2</span></span><span class="cK">K</span>ρ<span class="cv">v</span>²</p>
+  <p>再代入連續方程 <span class="m"><span class="cv">v</span> = <span class="cQ">Q</span>/A</span>：</p>
+  <p class="eq"><span class="cp">Δp</span> = <span class="frac"><span><span class="cK">K</span>ρ</span><span>2A²</span></span> <span class="cQ">Q</span>²</p>
+  <p class="aha">關鍵假設只有一個：<span class="m cK">K</span> 係常數。如果 <span class="m cK">K</span> 會隨流態改變，指數 <span class="m cn">n</span> 就唔一定係 2。成份報告其實就係去測試呢個假設。</p>
+  <p class="mute">上面個動畫入面，藍色線係你數據 fit 出嚟嘅 <span class="m">Δp = 53.8·Q<sup>1.71</sup></span>，紅色係 <span class="m">n = 2</span> 嘅最佳擬合 <span class="m">Δp = 31.0·Q²</span>。拉去 Q &gt; 7.89 L/min（超出量度範圍），兩者分得越嚟越開。用 n = 2 去揀 pump，就會揀大咗。</p>
+</section>
+
+<section class="col flow">
+  <span class="eyebrow">§2 · 原始數據</span>
+  <h2>六次量度</h2>
+  <p>每次記錄上下游壓力計高度 <span class="m">h₁, h₂</span>，同收集 5 L 水所需時間 <span class="m">t</span>。其餘全部由佢哋計出嚟：<span class="m"><span class="cQ">Q</span> = V/t</span>，<span class="m"><span class="cp">Δp</span> = ρg(h₁−h₂)</span>，<span class="m"><span class="cRe">Re</span> = ρ<span class="cv">v</span>d/μ</span>，<span class="m"><span class="cK">K</span> = 2<span class="cp">Δp</span>/ρ<span class="cv">v</span>²</span>。</p>
+  <div class="tablewrap"><table id="dataTable">
+    <thead><tr><th>RUN</th><th>h₁ mm</th><th>h₂ mm</th><th>t s</th><th>Q L/min</th><th>Δp Pa</th><th>±%</th><th>Re</th><th>K</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <p class="mute" style="font-size:.9rem">Run 5（紅色）最可疑：Δp 細，所以固定嘅 ±35 Pa 誤差佔咗 21%；而且 Re ≈ 2450，處於過渡區。記住佢，之後會再出現。</p>
+</section>
+
+<section class="wide flow" style="gap:1.1rem">
+  <div class="col flow">
+    <span class="eyebrow">§3 · 變換坐標</span>
+    <h2>將曲線拉直</h2>
+    <p>喺普通坐標，<span class="m">Q<sup>1.71</sup></span> 同 <span class="m">Q²</span> 兩條曲線好似差唔多。取對數之後，<span class="m">ln Δp = ln a + <span class="cn">n</span> ln Q</span>：冪次定律變成直線，<b class="cn">斜率就係 n</b>。撳掣睇住坐標軸本身變形。</p>
+  </div>
+  <figure>
+    <canvas id="loglog" class="ar-plot" aria-label="數據點同兩個模型，可由線性坐標連續變換至對數坐標"></canvas>
+    <div class="btnrow">
+      <button class="primary" id="morphBtn">變換至 log–log ⟶</button>
+      <label for="morphS" class="mute" style="display:flex;gap:.6rem;align-items:center;flex:1 1 14rem;font-size:.85rem;min-width:0">手動 <input type="range" id="morphS" min="0" max="1" step="0.001" value="0"></label>
+    </div>
+    <div class="legend"><span><i style="background:var(--blue)"></i>Model 1：Δp = a·Qⁿ，n = 1.71</span><span><i style="background:var(--red)"></i>Model 2：Δp = c·Q²</span><span><i style="background:var(--fg);height:8px;width:8px;border-radius:50%"></i>量度值 ±35 Pa</span></div>
+  </figure>
+  <div class="col flow">
+    <p>最佳斜率 <span class="m cn">n = 1.71</span>，95% 置信區間 <span class="m">1.47 – 1.95</span>（t 分佈，自由度 N − 2 = 4）。2 唔喺區間入面。</p>
+  </div>
+</section>
+
+<section class="wide flow" style="gap:1.1rem">
+  <div class="col flow">
+    <span class="eyebrow">§4 · 殘差</span>
+    <h2>R² = 0.99 都會呃人</h2>
+    <p>兩個模型嘅 R² 都好高。要睇出分別，就要睇殘差：量度值減模型預測。灰色帶係 ±35 Pa 量度誤差。</p>
+  </div>
+  <figure>
+    <canvas id="resid" class="ar-short" aria-label="兩個模型的殘差圖"></canvas>
+    <div class="btnrow">
+      <button id="rM2" aria-pressed="true">Model 2（n = 2）</button>
+      <button id="rM1" aria-pressed="false">Model 1（n = 1.71）</button>
+    </div>
+  </figure>
+  <div class="col flow">
+    <p>n = 2 嘅殘差有規律：低流量同中流量偏正，最高兩點偏負，最大去到大約 150 Pa，係量度誤差嘅四倍。隨機誤差唔會排得咁整齊，所以問題出喺模型本身。</p>
+  </div>
+</section>
+
+<section class="wide flow" style="gap:1.1rem">
+  <div class="col flow">
+    <span class="eyebrow">§5 · 真正原因</span>
+    <h2>K 唔係常數</h2>
+    <p>如果 <span class="m cK">K</span> 恆定，下圖應該係一條水平線。實際上 <span class="m cK">K</span> 隨 <span class="m cRe">Re</span> 上升而下降：由 Run 5 嘅 16.1，跌到高流量嘅 10–11。<span class="m"><span class="cp">Δp</span> = <span class="cK">K</span>·½ρ<span class="cv">v</span>²</span>，<span class="m cK">K</span> 越跌，<span class="m cp">Δp</span> 就升得比 <span class="m">Q²</span> 慢，所以 <span class="m cn">n</span> &lt; 2。</p>
+  </div>
+  <figure>
+    <canvas id="kre" class="ar-plot" aria-label="阻力係數 K 對 Reynolds 數"></canvas>
+    <figcaption>陰影：過渡區 Re ≈ 2000–4000。空心圓：報告建議嘅三個新量度點（2.5、3.0、3.5 L/min）。K 用 17 mm 管嘅流速計，所以只有趨勢有意義，絕對值唔準。</figcaption>
+  </figure>
+</section>
+
+<section class="wide flow" style="gap:1.1rem">
+  <div class="col flow">
+    <span class="eyebrow">§6 · 可靠性實驗室</span>
+    <h2>結論有幾穩陣？</h2>
+    <p>撳下面嘅 run 將佢剔走，即時重新 fit。試吓剔走 Run 5。</p>
+  </div>
+  <div class="lab">
+    <figure>
+      <canvas id="labPlot" class="ar-plot" aria-label="即時重新擬合的 log-log 圖"></canvas>
+      <div class="btnrow" id="runChips"></div>
+    </figure>
+    <div class="flow" style="gap:.8rem">
+      <div class="stats">
+        <div class="ro"><span class="k">斜率 n</span><span class="v cn" id="sN">–</span></div>
+        <div class="ro"><span class="k">標準誤差</span><span class="v" id="sSE">–</span></div>
+        <div class="ro"><span class="k">95% CI</span><span class="v" id="sCI">–</span></div>
+        <div class="ro"><span class="k">R²</span><span class="v" id="sR2">–</span></div>
+        <div class="ro verdict"><span class="k">n = 2 被排除？</span><span class="v" id="sVerdict">–</span></div>
+      </div>
+      <canvas id="ciLine" style="width:100%;aspect-ratio:5/1;background:var(--panel);border:1px solid var(--line);border-radius:6px;display:block" aria-label="置信區間數線"></canvas>
+      <p class="mute" style="font-size:.88rem">剔走 Run 5 之後，n 變 1.62，但剩低嘅流量範圍窄咗（4.17–7.89 L/min），標準誤差由 0.086 升到 0.205，CI 變成 0.97–2.27，包含 2。「n ≠ 2」呢個結論好大程度靠 Run 5 撐住。</p>
+    </div>
+  </div>
+</section>
+
+<section class="wide flow" style="gap:1.1rem">
+  <div class="col flow">
+    <span class="eyebrow">§7 · Monte Carlo</span>
+    <h2>5000 個平行宇宙</h2>
+    <p>每個「宇宙」都將原始讀數加上隨機誤差（每個高度 σ = 2.5 mm，計時 σ = 0.5 s），再 fit 一次。直方圖顯示 n 喺量度誤差下面可以去到幾遠。</p>
+  </div>
+  <figure>
+    <canvas id="mc" class="ar-short" aria-label="Monte Carlo 模擬中 n 的分佈直方圖"></canvas>
+    <div class="btnrow"><button class="primary" id="mcBtn">再模擬 5000 次</button><span class="mute" id="mcOut" style="font-family:var(--f-mono);font-size:.86rem"></span></div>
+  </figure>
+  <div class="col flow">
+    <p>中位數約 1.70–1.71，但大約 6–7% 嘅宇宙 fit 出 n ≥ 2。所以「n 大約 1.6–1.7」好穩陣；「n 肯定唔係 2」就唔夠穩陣。報告嘅結論正正係咁講。</p>
+  </div>
+</section>
+
+<section class="col flow">
+  <span class="eyebrow">§8 · 預測未見過嘅數據</span>
+  <h2>收埋 Run 6，再估佢</h2>
+  <p>用 Run 1–5 fit 兩個模型，然後預測最高流量 Run 6（7.89 L/min）。</p>
+  <div class="bars" id="predBars"></div>
+  <p>Model 1 差 −2.7%，Model 2 差 +7.2%，大約係量度誤差嘅四倍。外推得越遠，n = 2 就越高估壓降。</p>
+</section>
+
+<section class="col flow">
+  <span class="eyebrow">§9 · 連返去熱力學</span>
+  <h2>同一條方程，七件設備</h2>
+  <p>Lesson 5.2–5.3 嘅穩態開放系統能量平衡（每單位質量）。揀一件設備，睇邊啲項會變 0：</p>
+  <div class="sfee" aria-live="polite">
+    <span class="term" data-t="h">Δh</span><span class="op">+</span>
+    <span class="term" data-t="ke">Δ<span class="frac" style="font-size:.8em"><span>c²</span><span>2</span></span></span><span class="op">+</span>
+    <span class="term" data-t="pe">gΔz</span><span class="op">=</span>
+    <span class="term" data-t="q">q</span><span class="op">−</span>
+    <span class="term" data-t="w">w</span>
+  </div>
+  <div class="devices" id="devices"></div>
+  <div class="devout" id="devOut"></div>
+</section>
+</main>
+
+<footer class="col flow" style="gap:.4rem">
+  <p>數據：exp11_part1_raw.csv（6 runs，d = 17 mm，ρ = 1000 kg m⁻³，μ = 1.0×10⁻³ Pa s）。所有圖表喺瀏覽器即時由原始讀數計出。</p>
+  <p>理論：CHEN10060 Experiment 11 handout；CHEN10051 Week 3 regression；Fundamentals of Thermodynamics Lessons 5.2–5.3。Monte Carlo 用固定種子，數字會同 notebook 有少少出入。</p>
+</footer>
+
+<script>
+(() => {
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const C = {bg:'#0e1419',panel:'#141c23',line:'#26323c',fg:'#ece8df',mute:'#94a1ac',blue:'#58c4dd',yellow:'#f4d35e',gold:'#f0ac5f',red:'#fc6255',teal:'#5cd0b3',brown:'#b08f74'};
+const MONO = '12px "JetBrains Mono", ui-monospace, monospace';
+const MATH = 'italic 17px "Crimson Pro", "Times New Roman", serif';
+
+/* ---------- data ---------- */
+const RAW = [[209,103,49],[188,126,72],[204,115,62],[199,104,59],[180,163,153],[258,67,38]];
+const D = 0.017, AREA = Math.PI*D*D/4, RHO = 1000, MU = 1e-3, G = 9.81;
+const runs = RAW.map(([h1,h2,t],i) => {
+  const Q = 5/t*60;                    // L/min
+  const v = (Q/60000)/AREA;            // m/s
+  const dp = RHO*G*(h1-h2)/1000;       // Pa
+  const Re = RHO*v*D/MU;
+  const K = 2*dp/(RHO*v*v);
+  const rel = 35/dp;
+  const dK = K*Math.hypot(rel, 2*0.5/t);
+  return {i:i+1,h1,h2,t,Q,v,dp,Re,K,rel,dK};
+});
+
+function fitLog(sel){
+  const x = sel.map(r=>Math.log(r.Q)), y = sel.map(r=>Math.log(r.dp)), N = x.length;
+  const mx = x.reduce((a,b)=>a+b,0)/N, my = y.reduce((a,b)=>a+b,0)/N;
+  let sxx=0,sxy=0,syy=0; for(let k=0;k<N;k++){sxx+=(x[k]-mx)**2;sxy+=(x[k]-mx)*(y[k]-my);syy+=(y[k]-my)**2}
+  const n = sxy/sxx, b = my-n*mx;
+  let sse=0; for(let k=0;k<N;k++) sse+=(y[k]-b-n*x[k])**2;
+  const se = N>2 ? Math.sqrt(sse/(N-2)/sxx) : NaN;
+  return {n, a:Math.exp(b), se, r2:1-sse/syy, N};
+}
+function fitQ2(sel){ let num=0,den=0; sel.forEach(r=>{num+=r.dp*r.Q*r.Q;den+=r.Q**4}); return num/den; }
+const TCRIT = {1:12.706,2:4.303,3:3.182,4:2.776};
+const M1 = fitLog(runs), M2c = fitQ2(runs);
+const p1 = Q => M1.a*Math.pow(Q,M1.n), p2 = Q => M2c*Q*Q;
+
+/* ---------- canvas helpers ---------- */
+function prep(cv){
+  const dpr = Math.min(devicePixelRatio||1, 2), r = cv.getBoundingClientRect();
+  const w = Math.max(1,r.width), h = Math.max(1,r.height);
+  if (cv.width !== Math.round(w*dpr) || cv.height !== Math.round(h*dpr)) { cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr); }
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+  return {ctx,w,h};
+}
+const lerp=(a,b,t)=>a+(b-a)*t, clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const ease = t => t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+function dot(ctx,x,y,r,fill,stroke){ctx.beginPath();ctx.arc(x,y,r,0,7);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.6;ctx.stroke()}}
+function txt(ctx,s,x,y,col,align='left',font=MONO,base='alphabetic'){ctx.font=font;ctx.fillStyle=col;ctx.textAlign=align;ctx.textBaseline=base;ctx.fillText(s,x,y)}
+function hexA(hex,a){const n=parseInt(hex.slice(1),16);return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`}
+function mix(h1,h2,t){const a=parseInt(h1.slice(1),16),b=parseInt(h2.slice(1),16);const c=(s)=>Math.round(lerp((a>>s)&255,(b>>s)&255,t));return `rgb(${c(16)},${c(8)},${c(0)})`}
+const fmt=(x,d=0)=>x.toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+/* ---------- table ---------- */
+document.querySelector('#dataTable tbody').innerHTML = runs.map(r =>
+  `<tr class="${r.i===5?'hot':''}"><td>${r.i}</td><td>${r.h1}</td><td>${r.h2}</td><td>${r.t}</td><td>${fmt(r.Q,2)}</td><td>${fmt(r.dp,0)}</td><td>${fmt(r.rel*100,1)}</td><td>${fmt(Math.round(r.Re/10)*10)}</td><td>${fmt(r.K,1)}</td></tr>`).join('');
+
+/* ---------- hero pipe ---------- */
+const pipeCv = document.getElementById('pipe'), qS = document.getElementById('qSlider');
+let Qh = +qS.value;
+const parts = Array.from({length:240},()=>({x:Math.random(), f:Math.random()*2-1, j:Math.random()*6.28}));
+const eddies = Array.from({length:46},()=>({a:Math.random()*6.28, rr:.3+Math.random()*.7, side:Math.random()<.5?-1:1, k:Math.random()}));
+function updateReadouts(){
+  const v=(Qh/60000)/AREA, Re=RHO*v*D/MU;
+  document.getElementById('qLabel').textContent = fmt(Qh,2)+' L/min';
+  document.getElementById('roV').textContent = fmt(v,3)+' m/s';
+  document.getElementById('roRe').textContent = fmt(Math.round(Re/10)*10);
+  document.getElementById('roP1').textContent = fmt(p1(Qh))+' Pa';
+  const d = (p2(Qh)/p1(Qh)-1)*100;
+  document.getElementById('roP2').textContent = fmt(p2(Qh))+' Pa ('+(d>=0?'+':'')+fmt(d,1)+'%)';
+  const rg = document.getElementById('regime');
+  if (Re<2300){rg.textContent='層流 laminar';rg.style.color=C.blue}
+  else if (Re<4000){rg.textContent='過渡 transitional';rg.style.color=C.gold}
+  else {rg.textContent='湍流 turbulent';rg.style.color=C.teal}
+  if (Qh>7.89) rg.textContent += ' · 外推';
+}
+qS.addEventListener('input',()=>{Qh=+qS.value;updateReadouts();if(RM)drawPipe(0)});
+updateReadouts();
+
+let lastT=0;
+function drawPipe(t){
+  const dt = Math.min(.05,(t-lastT)/1000||0); lastT=t;
+  const {ctx,w,h} = prep(pipeCv);
+  const cy = h*.7, R1 = h*.15, R2 = R1*.52, xs = w*.5;
+  const Rflow = x => {
+    if (x < xs - R1*.6) return R1;
+    if (x < xs) return lerp(R1, R2, smooth(xs-R1*.6, xs, x));
+    if (x < xs + R2*1.6) return lerp(R2, R2*.72, smooth(xs, xs+R2*1.6, x));
+    return lerp(R2*.72, R2*.96, smooth(xs+R2*1.6, xs+R2*6, x));
+  };
+  const Rwall = x => x < xs ? R1 : R2;
+  // pipe body
+  ctx.fillStyle = '#0c151c';
+  ctx.fillRect(0,cy-R1,xs,2*R1); ctx.fillRect(xs,cy-R2,w-xs,2*R2);
+  ctx.strokeStyle = hexA(C.fg,.55); ctx.lineWidth=1.5; ctx.beginPath();
+  ctx.moveTo(0,cy-R1);ctx.lineTo(xs,cy-R1);ctx.lineTo(xs,cy-R2);ctx.lineTo(w,cy-R2);
+  ctx.moveTo(0,cy+R1);ctx.lineTo(xs,cy+R1);ctx.lineTo(xs,cy+R2);ctx.lineTo(w,cy+R2);ctx.stroke();
+  // particles
+  const v = (Qh/60000)/AREA, Re = RHO*v*D/MU;
+  const U1 = Qh*9*(w/900);              // px/s in big pipe
+  const turb = smooth(2300,6000,Re);
+  for (const p of parts){
+    const x = p.x*w, rf = Rflow(x), u = U1*(R1/rf)**2*(1-.35*p.f*p.f);
+    p.x += u*dt/w;
+    p.j += dt*(4+8*turb);
+    if (p.x>1){p.x-=1;p.f=Math.random()*2-1}
+    const jit = turb*Math.sin(p.j+p.f*9)*rf*.08*(x>xs?1.6:1);
+    const y = cy + p.f*rf*.94 + jit;
+    const sp = clamp((u/U1-1)/4,0,1);
+    const len = clamp(u*.045,1.5,26);
+    ctx.strokeStyle = mix(C.blue,C.yellow,sp); ctx.globalAlpha=.85; ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.moveTo(x-len,y); ctx.lineTo(x,y); ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+  // recirculation (vena contracta) zones
+  const er = U1*.02+.6;
+  for (const e of eddies){
+    e.a += dt*er*(1+e.k);
+    const cxE = xs + R2*1.9, ax = R2*1.7*e.rr, ay = (R2*.2)*e.rr;
+    const cyE = cy + e.side*(R2*.86);
+    const x = cxE + Math.cos(e.a*e.side)*ax, y = cyE + Math.sin(e.a*e.side)*ay;
+    ctx.fillStyle = hexA(C.gold,.55); ctx.fillRect(x,y,2,2);
+  }
+  // manometers
+  const tubes = [{x:w*.22,lab:'h₁'},{x:w*.8,lab:'h₂'}];
+  const dh = p1(Qh)/G; // mm
+  const mid = 162, hs = [mid+dh/2, mid-dh/2];
+  const topY = 26, scale = (cy-R1-topY)/320; // px per mm
+  tubes.forEach((tb,k)=>{
+    const base = cy-(k?R2:R1), tw=12;
+    ctx.strokeStyle=hexA(C.fg,.45); ctx.lineWidth=1.2; ctx.strokeRect(tb.x-tw/2, topY, tw, base-topY);
+    const lev = (cy-R1) - hs[k]*scale;
+    ctx.fillStyle = hexA(C.blue,.75); ctx.fillRect(tb.x-tw/2+1, lev, tw-2, base-lev);
+    txt(ctx, tb.lab+' = '+fmt(hs[k])+' mm', tb.x+tw, lev+4, C.fg, 'left');
+    tb.lev = lev;
+  });
+  // delta h bracket
+  ctx.setLineDash([4,4]); ctx.strokeStyle=hexA(C.red,.8); ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(tubes[0].x+8,tubes[0].lev); ctx.lineTo(tubes[1].x-10,tubes[0].lev); ctx.stroke(); ctx.setLineDash([]);
+  const bx = tubes[1].x-18;
+  ctx.strokeStyle=C.red; ctx.beginPath(); ctx.moveTo(bx,tubes[0].lev); ctx.lineTo(bx,tubes[1].lev); ctx.stroke();
+  [tubes[0].lev,tubes[1].lev].forEach((yy,i)=>{ctx.beginPath();ctx.moveTo(bx-4,yy+(i?-5:5));ctx.lineTo(bx,yy);ctx.lineTo(bx+4,yy+(i?-5:5));ctx.stroke()});
+  if (tubes[1].lev - tubes[0].lev > 18) txt(ctx,'Δh', bx-8, (tubes[0].lev+tubes[1].lev)/2+5, C.red,'right',MATH);
+  // labels
+  txt(ctx,'d = 17 mm', 14, cy+R1+20, C.mute);
+  txt(ctx,'嚴重收窄 severe reduction', xs+6, cy+R2+20, C.mute,'left','12px "Noto Sans HK", sans-serif');
+  txt(ctx,'渦流區', xs+R2*1.9, cy-R2-8, C.gold,'center','12px "Noto Sans HK", sans-serif');
+  if (!RM) requestAnimationFrame(drawPipe);
+}
+requestAnimationFrame(drawPipe);
+
+/* ---------- §3 morph plot ---------- */
+const llCv = document.getElementById('loglog'), mS = document.getElementById('morphS'), mBtn = document.getElementById('morphBtn');
+let sMorph = 0, tween = null;
+function drawLL(){
+  const {ctx,w,h} = prep(llCv), s = sMorph;
+  const L=62,R=24,T=22,B=46, pw=w-L-R, ph=h-T-B;
+  const X = Q => L + pw*lerp(Q/9, (Math.log(Q)-Math.log(1.5))/(Math.log(10)-Math.log(1.5)), s);
+  const Y = p => T + ph*(1-lerp(p/2200, (Math.log(p)-Math.log(100))/(Math.log(3000)-Math.log(100)), s));
+  ctx.lineWidth=1;
+  // grids
+  const grid=(vals,fn,horiz,alpha,labelFn)=>{ if(alpha<.02)return; vals.forEach(v=>{const c=fn(v); if(isNaN(c))return; ctx.strokeStyle=hexA(C.line,alpha*1); ctx.beginPath(); if(horiz){ctx.moveTo(L,c);ctx.lineTo(L+pw,c)}else{ctx.moveTo(c,T);ctx.lineTo(c,T+ph)} ctx.stroke(); ctx.globalAlpha=alpha; if(horiz) txt(ctx,labelFn(v),L-8,c+4,C.mute,'right'); else txt(ctx,labelFn(v),c,T+ph+18,C.mute,'center'); ctx.globalAlpha=1;});};
+  const linX=[2,4,6,8], logX=[2,3,5,7], linY=[500,1000,1500,2000], logY=[100,200,500,1000,2000];
+  ctx.save(); ctx.beginPath(); ctx.rect(L-40,T-6,pw+60,ph+40); ctx.clip();
+  grid(linX, Q=>Q>=1.5?X(Q):NaN, false, 1-s, v=>v);
+  grid(logX, X, false, s, v=>v);
+  grid(linY, p=>p>=100?Y(p):NaN, true, 1-s, v=>v);
+  grid(logY, Y, true, s, v=>v);
+  ctx.restore();
+  ctx.strokeStyle=hexA(C.fg,.5); ctx.beginPath(); ctx.moveTo(L,T); ctx.lineTo(L,T+ph); ctx.lineTo(L+pw,T+ph); ctx.stroke();
+  txt(ctx, s>.5?'ln Q  (Q 單位 L/min，log 刻度)':'Q  (L/min)', L+pw, T+ph+38, C.mute, 'right');
+  ctx.save(); ctx.translate(16,T+ph/2); ctx.rotate(-Math.PI/2); txt(ctx, s>.5?'Δp (Pa, log 刻度)':'Δp (Pa)',0,0,C.mute,'center'); ctx.restore();
+  // curves
+  ctx.save(); ctx.beginPath(); ctx.rect(L,T,pw,ph); ctx.clip();
+  const curve=(f,col,dash)=>{ctx.strokeStyle=col;ctx.lineWidth=2.4;ctx.setLineDash(dash);ctx.beginPath();for(let k=0;k<=120;k++){const Q=1.5+k/120*(9.6-1.5);const x=X(Q),y=Y(f(Q));k?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();ctx.setLineDash([])};
+  curve(p2,C.red,[7,5]); curve(p1,C.blue,[]);
+  ctx.restore();
+  // points
+  runs.forEach(r=>{const x=X(r.Q); ctx.strokeStyle=hexA(C.fg,.7); ctx.lineWidth=1.3; ctx.beginPath(); ctx.moveTo(x,Y(r.dp-35)); ctx.lineTo(x,Y(r.dp+35)); ctx.stroke(); dot(ctx,x,Y(r.dp),4.5,r.i===5?C.red:C.fg); if(s>.6||r.i===5) {ctx.globalAlpha=r.i===5?1:smooth(.6,1,s); txt(ctx,'R'+r.i,x+8,Y(r.dp)+14,C.mute); ctx.globalAlpha=1;}});
+  // slope triangle
+  const a = smooth(.75,1,s);
+  if (a>0){
+    ctx.globalAlpha=a; const qa=2.6,qb=5.6; const xa=X(qa),xb=X(qb),ya=Y(p1(qa)),yb=Y(p1(qb));
+    ctx.strokeStyle=C.teal; ctx.lineWidth=1.4; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(xa,ya); ctx.lineTo(xb,ya); ctx.lineTo(xb,yb); ctx.stroke(); ctx.setLineDash([]);
+    txt(ctx,'Δ ln Q',(xa+xb)/2,ya+16,C.teal,'center');
+    txt(ctx,'Δ ln Δp',xb+6,(ya+yb)/2,C.teal,'left');
+    txt(ctx,'斜率 n = '+M1.n.toFixed(2), xa+4, ya-((ya-yb)*.45), C.teal,'left','600 14px "Noto Sans HK", sans-serif');
+    txt(ctx,'n = 2', X(8.6)+2, Y(p2(8.6))-8, C.red,'right','600 13px "Noto Sans HK", sans-serif');
+    ctx.globalAlpha=1;
+  }
+  if (s<.3){ ctx.globalAlpha=1-s/.3; txt(ctx,'兩條曲線喺量度範圍入面好接近', L+14, T+18, C.mute,'left','13px "Noto Sans HK", sans-serif'); ctx.globalAlpha=1; }
+}
+function animateMorph(to){
+  const from=sMorph, t0=performance.now(), dur=RM?0:1700;
+  cancelAnimationFrame(tween);
+  const step=now=>{const k=dur?clamp((now-t0)/dur,0,1):1; sMorph=lerp(from,to,ease(k)); mS.value=sMorph; drawLL(); if(k<1) tween=requestAnimationFrame(step)};
+  tween=requestAnimationFrame(step);
+  mBtn.textContent = to>.5 ? '⟵ 返去線性坐標' : '變換至 log–log ⟶';
+}
+mBtn.addEventListener('click',()=>animateMorph(sMorph>.5?0:1));
+mS.addEventListener('input',()=>{cancelAnimationFrame(tween);sMorph=+mS.value;drawLL();mBtn.textContent=sMorph>.5?'⟵ 返去線性坐標':'變換至 log–log ⟶'});
+
+/* ---------- §4 residuals ---------- */
+const rCv=document.getElementById('resid'); const show={m1:false,m2:true};
+function drawResid(){
+  const {ctx,w,h}=prep(rCv); const L=62,R=20,T=18,B=40,pw=w-L-R,ph=h-T-B;
+  const X=Q=>L+pw*(Q-1.4)/(8.5-1.4), Y=r=>T+ph*(1-(r+200)/400);
+  ctx.fillStyle=hexA(C.mute,.13); ctx.fillRect(L,Y(35),pw,Y(-35)-Y(35));
+  [-200,-100,0,100,200].forEach(v=>{ctx.strokeStyle=v?C.line:hexA(C.fg,.5);ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(L,Y(v));ctx.lineTo(L+pw,Y(v));ctx.stroke();txt(ctx,(v>0?'+':'')+v,L-8,Y(v)+4,C.mute,'right')});
+  [2,4,6,8].forEach(q=>txt(ctx,q,X(q),T+ph+18,C.mute,'center'));
+  txt(ctx,'Q (L/min)',L+pw,T+ph+36,C.mute,'right');
+  txt(ctx,'±35 Pa',L+pw-4,Y(35)-5,C.mute,'right');
+  ctx.save(); ctx.translate(16,T+ph/2); ctx.rotate(-Math.PI/2); txt(ctx,'殘差 (Pa)',0,0,C.mute,'center','12px "Noto Sans HK", sans-serif'); ctx.restore();
+  const both = show.m1&&show.m2;
+  const series=[['m2',p2,C.red,both?-5:0],['m1',p1,C.blue,both?5:0]];
+  series.forEach(([k,f,col,off])=>{ if(!show[k])return; runs.forEach(r=>{const res=r.dp-f(r.Q),x=X(r.Q)+off; ctx.strokeStyle=col;ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(x,Y(0));ctx.lineTo(x,Y(res));ctx.stroke();dot(ctx,x,Y(res),4.2,col); txt(ctx,(res>0?'+':'')+Math.round(res),x+(off<0?-7:7),Y(res)+(res>0?-8:16),col,off<0?'right':'left')})});
+}
+const rb1=document.getElementById('rM1'), rb2=document.getElementById('rM2');
+[[rb1,'m1'],[rb2,'m2']].forEach(([b,k])=>b.addEventListener('click',()=>{show[k]=!show[k];b.setAttribute('aria-pressed',show[k]);drawResid()}));
+
+/* ---------- §5 K vs Re ---------- */
+const kCv=document.getElementById('kre');
+function drawK(){
+  const {ctx,w,h}=prep(kCv); const L=56,R=20,T=20,B=44,pw=w-L-R,ph=h-T-B;
+  const X=re=>L+pw*re/11000, Y=k=>T+ph*(1-(k-6)/(22-6));
+  ctx.fillStyle=hexA(C.gold,.10); ctx.fillRect(X(2000),T,X(4000)-X(2000),ph);
+  txt(ctx,'過渡區',(X(2000)+X(4000))/2,T+16,C.gold,'center','12px "Noto Sans HK", sans-serif');
+  [8,12,16,20].forEach(v=>{ctx.strokeStyle=C.line;ctx.beginPath();ctx.moveTo(L,Y(v));ctx.lineTo(L+pw,Y(v));ctx.stroke();txt(ctx,v,L-8,Y(v)+4,C.mute,'right')});
+  [0,2000,4000,6000,8000,10000].forEach(v=>txt(ctx,fmt(v),X(v),T+ph+18,C.mute,'center'));
+  ctx.strokeStyle=hexA(C.fg,.5);ctx.beginPath();ctx.moveTo(L,T);ctx.lineTo(L,T+ph);ctx.lineTo(L+pw,T+ph);ctx.stroke();
+  txt(ctx,'Re',L+pw,T+ph+36,C.mute,'right',MATH);
+  txt(ctx,'K',L-34,T+ph/2,C.gold,'center',MATH);
+  // constant-K reference
+  const kc = 2*M2c*AREA*AREA/RHO*(60000**2); // K implied by c
+  ctx.setLineDash([6,5]); ctx.strokeStyle=hexA(C.red,.7); ctx.beginPath(); ctx.moveTo(L,Y(kc)); ctx.lineTo(L+pw,Y(kc)); ctx.stroke(); ctx.setLineDash([]);
+  txt(ctx,'若 K 恆定 (n = 2 擬合，K ≈ '+kc.toFixed(1)+')',L+8,Y(kc)+16,C.red,'left','12px "Noto Sans HK", sans-serif');
+  // proposed next points
+  let reMax=0; [2.5,3.0,3.5].forEach(Q=>{const re=RHO*(Q/60000/AREA)*D/MU; reMax=re; dot(ctx,X(re),Y(6.9),5,null,C.teal)});
+  txt(ctx,'建議新量度',X(reMax)+12,Y(6.9)+4,C.teal,'left','12px "Noto Sans HK", sans-serif');
+  runs.forEach(r=>{const x=X(r.Re);ctx.strokeStyle=hexA(C.gold,.6);ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x,Y(r.K-r.dK));ctx.lineTo(x,Y(r.K+r.dK));ctx.stroke();dot(ctx,x,Y(r.K),5,C.gold);txt(ctx,'R'+r.i,x+8,Y(r.K)-8,C.mute)});
+}
+
+/* ---------- §6 reliability lab ---------- */
+const inc=[true,true,true,true,true,true];
+const chips=document.getElementById('runChips');
+runs.forEach((r,k)=>{const b=document.createElement('button');b.id='chip'+r.i;b.textContent='Run '+r.i;b.setAttribute('aria-pressed','true');b.addEventListener('click',()=>{if(inc[k]&&inc.filter(Boolean).length<=3)return;inc[k]=!inc[k];b.setAttribute('aria-pressed',inc[k]);drawLab()});chips.appendChild(b)});
+const reset=document.createElement('button');reset.textContent='全部還原';reset.addEventListener('click',()=>{inc.fill(true);[...chips.children].forEach(c=>c.id&&c.setAttribute('aria-pressed','true'));drawLab()});chips.appendChild(reset);
+const labCv=document.getElementById('labPlot'), ciCv=document.getElementById('ciLine');
+function drawLab(){
+  const sel=runs.filter((r,k)=>inc[k]), f=fitLog(sel), tc=TCRIT[f.N-2], lo=f.n-tc*f.se, hi=f.n+tc*f.se;
+  document.getElementById('sN').textContent=f.n.toFixed(3);
+  document.getElementById('sSE').textContent=f.se.toFixed(3);
+  document.getElementById('sCI').textContent=lo.toFixed(2)+' – '+hi.toFixed(2);
+  document.getElementById('sR2').textContent=f.r2.toFixed(4);
+  const out=hi<2||lo>2, vd=document.getElementById('sVerdict');
+  vd.textContent = out ? '係：2 喺 95% CI 之外' : '唔係：2 喺 95% CI 之內';
+  vd.style.color = out ? C.teal : C.gold;
+  // plot
+  let {ctx,w,h}=prep(labCv); const L=56,R=18,T=18,B=40,pw=w-L-R,ph=h-T-B;
+  const X=Q=>L+pw*(Math.log(Q)-Math.log(1.5))/(Math.log(10)-Math.log(1.5)), Y=p=>T+ph*(1-(Math.log(p)-Math.log(100))/(Math.log(3000)-Math.log(100)));
+  [2,3,5,7].forEach(q=>{ctx.strokeStyle=C.line;ctx.beginPath();ctx.moveTo(X(q),T);ctx.lineTo(X(q),T+ph);ctx.stroke();txt(ctx,q,X(q),T+ph+18,C.mute,'center')});
+  [100,200,500,1000,2000].forEach(p=>{ctx.strokeStyle=C.line;ctx.beginPath();ctx.moveTo(L,Y(p));ctx.lineTo(L+pw,Y(p));ctx.stroke();txt(ctx,p,L-8,Y(p)+4,C.mute,'right')});
+  txt(ctx,'Q (L/min)',L+pw,T+ph+34,C.mute,'right');
+  // CI fan
+  const xc = sel.reduce((s,r)=>s+Math.log(r.Q),0)/sel.length, yc = Math.log(f.a)+f.n*xc;
+  ctx.save();ctx.beginPath();ctx.rect(L,T,pw,ph);ctx.clip();
+  ctx.fillStyle=hexA(C.teal,.10); ctx.beginPath();
+  const qs=[1.5,10], line=(n,q)=>Math.exp(yc+n*(Math.log(q)-xc));
+  ctx.moveTo(X(1.5),Y(line(lo,1.5)));ctx.lineTo(X(10),Y(line(lo,10)));ctx.lineTo(X(10),Y(line(hi,10)));ctx.lineTo(X(1.5),Y(line(hi,1.5)));ctx.closePath();ctx.fill();
+  ctx.strokeStyle=C.teal;ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(X(1.5),Y(line(f.n,1.5)));ctx.lineTo(X(10),Y(line(f.n,10)));ctx.stroke();
+  ctx.setLineDash([6,5]);ctx.strokeStyle=hexA(C.red,.75);ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(X(1.5),Y(line(2,1.5)));ctx.lineTo(X(10),Y(line(2,10)));ctx.stroke();ctx.setLineDash([]);
+  ctx.restore();
+  runs.forEach((r,k)=>{const x=X(r.Q),y=Y(r.dp); if(inc[k]) dot(ctx,x,y,5,C.fg); else dot(ctx,x,y,5,null,C.mute); txt(ctx,'R'+r.i,x+8,y+14,inc[k]?C.mute:hexA(C.mute,.5))});
+  txt(ctx,'斜率範圍 (95%)',L+8,T+16,C.teal,'left','12px "Noto Sans HK", sans-serif');
+  txt(ctx,'n = 2 參考',L+8,T+32,C.red,'left','12px "Noto Sans HK", sans-serif');
+  // CI number line
+  ({ctx,w,h}=prep(ciCv)); const l2=20,r2=20,mid=h*.52; const NX=n=>l2+(w-l2-r2)*(n-0.8)/(2.6-0.8);
+  ctx.strokeStyle=C.line;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(l2,mid);ctx.lineTo(w-r2,mid);ctx.stroke();
+  [1,1.5,2,2.5].forEach(v=>{ctx.beginPath();ctx.moveTo(NX(v),mid-4);ctx.lineTo(NX(v),mid+4);ctx.stroke();txt(ctx,v.toFixed(1),NX(v),mid+20,C.mute,'center')});
+  const a=clamp(NX(lo),l2,w-r2), b=clamp(NX(hi),l2,w-r2);
+  ctx.strokeStyle=C.teal;ctx.lineWidth=6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(a,mid);ctx.lineTo(b,mid);ctx.stroke();ctx.lineCap='butt';
+  dot(ctx,NX(f.n),mid,6,C.bg,C.teal);
+  ctx.strokeStyle=C.red;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(NX(2),mid-16);ctx.lineTo(NX(2),mid+10);ctx.stroke();
+  txt(ctx,'n = 2',NX(2),mid-20,C.red,'center');
+}
+
+/* ---------- §7 Monte Carlo ---------- */
+const mcCv=document.getElementById('mc'), mcOut=document.getElementById('mcOut');
+let seed=20261102;
+function rng(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+function gauss(){let u=0,v=0;while(!u)u=rng();v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+let mcNs=[], mcTarget=5000, mcAnim=null;
+const BIN0=1.15,BIN1=2.45,NB=52;
+function simOne(){
+  const sel=RAW.map(([h1,h2,t])=>{const a=h1+2.5*gauss(),b=h2+2.5*gauss(),tt=t+.5*gauss();return{Q:5/tt*60,dp:G*(a-b)}});
+  return fitLog(sel).n;
+}
+function drawMC(){
+  const {ctx,w,h}=prep(mcCv); const L=46,R=20,T=16,B=36,pw=w-L-R,ph=h-T-B;
+  const X=n=>L+pw*(n-BIN0)/(BIN1-BIN0);
+  const bins=new Array(NB).fill(0); mcNs.forEach(n=>{const k=Math.floor((n-BIN0)/(BIN1-BIN0)*NB);if(k>=0&&k<NB)bins[k]++});
+  const ymax=Math.max(60,...bins)*1.1, bw=pw/NB;
+  bins.forEach((c,k)=>{const n0=BIN0+k*(BIN1-BIN0)/NB; ctx.fillStyle=n0>=2-1e-9?hexA(C.red,.8):hexA(C.blue,.75); const bh=ph*c/ymax; ctx.fillRect(L+k*bw+.5,T+ph-bh,bw-1,bh)});
+  ctx.strokeStyle=hexA(C.fg,.5);ctx.beginPath();ctx.moveTo(L,T+ph);ctx.lineTo(L+pw,T+ph);ctx.stroke();
+  [1.2,1.4,1.6,1.8,2.0,2.2,2.4].forEach(v=>txt(ctx,v.toFixed(1),X(v),T+ph+18,C.mute,'center'));
+  txt(ctx,'n',L+pw,T+ph+34,C.teal,'right',MATH);
+  ctx.strokeStyle=C.red;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(X(2),T);ctx.lineTo(X(2),T+ph);ctx.stroke();
+  txt(ctx,'n = 2',X(2)+5,T+12,C.red);
+  ctx.strokeStyle=C.teal;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(X(M1.n),T);ctx.lineTo(X(M1.n),T+ph);ctx.stroke();ctx.setLineDash([]);
+  txt(ctx,'實測 '+M1.n.toFixed(2),X(M1.n)-5,T+12,C.teal,'right');
+  if (mcNs.length){
+    const s=[...mcNs].sort((a,b)=>a-b), q=p=>s[Math.min(s.length-1,Math.floor(p*s.length))];
+    const ge=mcNs.filter(n=>n>=2).length/mcNs.length*100;
+    mcOut.textContent=`N = ${mcNs.length}　中位數 ${q(.5).toFixed(3)}　95%：${q(.025).toFixed(2)}–${q(.975).toFixed(2)}　n ≥ 2：${ge.toFixed(1)}%`;
+  }
+}
+function runMC(){
+  cancelAnimationFrame(mcAnim); mcNs=[];
+  if (RM){ while(mcNs.length<mcTarget) mcNs.push(simOne()); drawMC(); return; }
+  const tick=()=>{ const k=Math.max(40,Math.round(mcNs.length*.06)); for(let i=0;i<k&&mcNs.length<mcTarget;i++) mcNs.push(simOne()); drawMC(); if(mcNs.length<mcTarget) mcAnim=requestAnimationFrame(tick); };
+  tick();
+}
+document.getElementById('mcBtn').addEventListener('click',runMC);
+
+/* ---------- §8 withheld prediction ---------- */
+(function(){
+  const sel=runs.slice(0,5), f=fitLog(sel), c=fitQ2(sel), r6=runs[5];
+  const rows=[['實測 Run 6',r6.dp,C.fg,''],['Model 1 (n = '+f.n.toFixed(2)+')',f.a*Math.pow(r6.Q,f.n),C.blue],['Model 2 (n = 2)',c*r6.Q*r6.Q,C.red]];
+  const max=2200;
+  document.getElementById('predBars').innerHTML=rows.map(([lab,v,col],i)=>{
+    const d=i?((v/r6.dp-1)*100):null;
+    return `<div class="bar"><span>${lab}</span><span class="track"><span class="fill" style="width:${v/max*100}%;background:${hexA(col,i?.8:.55)}"></span>${i?'':`<span style="position:absolute;top:0;bottom:0;left:${(r6.dp-35)/max*100}%;width:${70/max*100}%;background:${hexA(C.fg,.35)}"></span>`}</span><span class="num" style="color:${col}">${fmt(v)} Pa${d!==null?`<br><small>${d>0?'+':''}${d.toFixed(1)}%</small>`:''}</span></div>`;
+  }).join('');
+})();
+
+/* ---------- §9 thermo device explorer ---------- */
+const DEV = {
+  nozzle:{name:'噴嘴 Nozzle',zero:['pe','q','w'],res:'h₂ − h₁ + ½(c₂² − c₁²) = 0',desc:'將壓降轉成動能。流速高，冇時間傳熱 (q = 0)；冇軸功；位能變化可忽略。c₂ ≫ c₁ 時，焓嘅減少全部變成出口動能。',ex:''},
+  diffuser:{name:'擴散器 Diffuser',zero:['pe','q','w'],res:'h₂ = h₁ + ½c₁²   (c₁ ≫ c₂)',desc:'同噴嘴相反：將流體減速，動能變返焓，溫度上升。',ex:'Lesson 5.3 例題：P₁ = 80 kPa，T₁ = 283.15 K，A₁ = 0.4 m²，c₁ = 200 m/s\nv₁ = RT/P = 1.016 m³/kg  →  ṁ = A c₁ / v₁ = 78.74 kg/s\nh₂ = 283.14 + ½(200²)/1000 = 283.14 + 20 = 303.14 kJ/kg  →  T₂ ≈ 303 K'},
+  turbine:{name:'渦輪 Turbine',zero:['ke','pe'],res:'w = q − (h₂ − h₁)',desc:'流體推動葉片做功：壓力轉成軸功。通常近乎絕熱，所以 w ≈ h₁ − h₂ > 0。',ex:''},
+  compressor:{name:'壓縮機 Compressor',zero:['ke','pe'],res:'Ẇ = Q̇ − ṁ(h_out − h_in)',desc:'反方向：輸入功令氣體升壓。按講義符號，Ẇ < 0 表示要輸入功率。',ex:'Lesson 5.3 例題：ṁ = 0.02 kg/s，q = −16 kJ/kg，h_in = 280.13，h_out = 400.98 kJ/kg\nẆ = (−16)(0.02) − (400.98 − 280.13)(0.02) = −0.32 − 2.417 = −2.737 kW'},
+  throttle:{name:'節流閥 Throttling valve',zero:['ke','pe','q','w'],res:'h_in = h_out   (等焓 isenthalpic)',desc:'只係令壓力大跌，冇功、絕熱。理想氣體 u = u(T)，h 唔變即係 T 唔變；真實氣體就由 Joule–Thomson 係數 µ_JT 決定變冷定變熱。',ex:''},
+  mixing:{name:'混合室 Mixing chamber',zero:['ke','pe','q','w'],res:'ṁ_A h_A + ṁ_B h_B = ṁ_AB h_AB',desc:'絕熱、冇功。配合質量平衡 ṁ_A + ṁ_B = ṁ_AB，就可以解出流量比 ṁ_B/ṁ_A = (h_A − h_AB)/(h_AB − h_B)。',ex:''},
+  hx:{name:'熱交換器 Heat exchanger',zero:['ke','pe','w'],res:'整體 (q = 0)：Σṁ h_in = Σṁ h_out ；單一流體：Q̇ = ṁ_A(h_out − h_in)',desc:'兩股流體交換熱但唔混合。揀成個熱交換器做系統就係絕熱；只揀管入面嘅流體，q ≠ 0。',ex:''},
+  mine:{name:'★ 你嘅嚴重收窄位',zero:['ke','pe','q','w'],res:'h_in = h_out  ⟹  c·ΔT = Δp/ρ',desc:'Experiment 11 嘅 fitting 其實就係一個細細嘅節流閥：絕熱、冇功、出口返到同一管徑後動能差唔多。消失咗嘅壓力能冇走去邊，係變成水嘅內能，即係熱。',ex:'Run 6：Δp = 1874 Pa，水 c ≈ 4180 J kg⁻¹ K⁻¹\nΔT = Δp / (ρc) = 1874 / (1000 × 4180) ≈ 0.00045 K\n所以你個 rig 嘅水理論上被「磨熱」咗半個 milli-kelvin，溫度計量唔到，但能量守恆仍然成立。'}
+};
+const devBox=document.getElementById('devices'), devOut=document.getElementById('devOut');
+function pickDev(key){
+  const d=DEV[key];
+  [...devBox.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===key));
+  document.querySelectorAll('.term').forEach(t=>t.classList.toggle('zero',d.zero.includes(t.dataset.t)));
+  devOut.innerHTML=`<h3>${d.name}</h3><p>${d.desc}</p><div class="res">${d.res}</div>${d.ex?`<div class="ex">${d.ex}</div>`:''}`;
+}
+Object.entries(DEV).forEach(([k,d])=>{const b=document.createElement('button');b.dataset.k=k;b.textContent=d.name;b.addEventListener('click',()=>pickDev(k));devBox.appendChild(b)});
+pickDev('mine');
+
+/* ---------- boot ---------- */
+function drawAll(){drawLL();drawResid();drawK();drawLab();drawMC();if(RM)drawPipe(0)}
+let rz; addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(drawAll,80)});
+drawAll(); runMC();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawAll);
+})();
+</script>
