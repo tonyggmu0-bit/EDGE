@@ -117,7 +117,7 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line)
   <div class="stage" id="stage">
     <canvas id="main" aria-label="音樂動畫：音符隨時間由右向左流過中間嘅播放線"></canvas>
     <div class="now"><b id="nowTitle">—</b><span id="nowInfo"></span></div>
-    <div class="drop" id="drop" hidden>放手就載入呢個 MIDI 檔</div>
+    <div class="drop" id="drop" hidden>放手就載入呢個樂譜檔</div>
   </div>
 
   <div class="bar">
@@ -127,8 +127,8 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line)
     <div class="clock" id="meas"><em>第</em> 1 <em>/ 1 小節</em></div>
     <span class="spacer"></span>
     <select id="piece" aria-label="揀樂曲"></select>
-    <label class="btn" for="file"><svg viewBox="0 0 16 16"><path d="M7 1h2v8.2l2.6-2.6 1.4 1.4L8 13 3 8l1.4-1.4L7 9.2zM2 13h12v2H2z" transform="rotate(180 8 8)"/></svg>載入 MIDI 檔</label>
-    <input type="file" id="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
+    <label class="btn" for="file"><svg viewBox="0 0 16 16"><path d="M7 1h2v8.2l2.6-2.6 1.4 1.4L8 13 3 8l1.4-1.4L7 9.2zM2 13h12v2H2z" transform="rotate(180 8 8)"/></svg>載入 MIDI／MusicXML</label>
+    <input type="file" id="file" accept=".mid,.midi,.musicxml,.xml,.mxl,audio/midi,audio/x-midi,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml" hidden>
   </div>
 
   <div class="bar">
@@ -164,10 +164,11 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line)
     <div><b>光棒點樣讀</b>越高嘅音越喺上面。正在發聲嘅音會發光，已經彈過嘅會暗落去。</div>
     <div><b>四種顯示</b>動態樂譜將 MIDI 自動寫成鋼琴大譜表，彈到嘅音符會發光；長條睇節奏同時值；圓點睇起音；弧線將同一聲部前後嘅音連埋，睇旋律起伏。</div>
     <div><b>樂句上色</b>轉做「按樂句」，主畫面都會用結構圖嘅顏色，輪唱同重複會即刻浮現。撳下面嘅樂句標籤可以單獨標示。</div>
+    <div><b>MusicXML 同 PDF 樂譜</b>MusicXML（.musicxml／.mxl）會用返樂譜原本嘅升降記號、休止符、連音線同連桁。PDF 樂譜要先用免費嘅 Audiveris，或者 MuseScore 嘅 PDF 匯入功能，轉成 MusicXML 再拖入嚟。</div>
     <div><b>快捷鍵</b><kbd>空白鍵</kbd> 播放／暫停，<kbd>←</kbd> <kbd>→</kbd> 跳一個小節，喺畫面上拖曳可以前後捲動。</div>
   </section>
 
-  <footer>任何標準 MIDI 檔（.mid）都可以拖入嚟睇。聲音由瀏覽器即時合成；檔案唔會上傳去任何地方。呢類「音樂動畫」可視化手法早由 Stephen Malinowski 嘅 Music Animation Machine 發揚光大，呢度係另外重新寫嘅版本。</footer>
+  <footer>任何標準 MIDI 檔（.mid）或者 MusicXML 樂譜（.musicxml／.mxl）都可以拖入嚟睇；反覆記號暫時唔會跳返轉頭，會照寫出嚟嘅次序播。聲音由瀏覽器即時合成；檔案唔會上傳去任何地方。呢類「音樂動畫」可視化手法早由 Stephen Malinowski 嘅 Music Animation Machine 發揚光大，呢度係另外重新寫嘅版本。</footer>
 </div>
 
 <script>
@@ -261,6 +262,164 @@ function parseMidi(buf) {
 }
 
 /* ================================================================
+   MusicXML reader (.musicxml / .xml, and zipped .mxl)
+   Keeps the engraver's spelling, rests, ties, stems and beams so the
+   animated score looks like the printed one.
+   ================================================================ */
+function decodeText(u8) {
+  if (u8[0] === 0xFF && u8[1] === 0xFE) return new TextDecoder('utf-16le').decode(u8);
+  if (u8[0] === 0xFE && u8[1] === 0xFF) return new TextDecoder('utf-16be').decode(u8);
+  return new TextDecoder('utf-8').decode(u8);
+}
+
+async function unzipMxl(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('呢個 .mxl 檔唔係有效嘅壓縮檔。');
+  const count = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  const files = new Map();
+  for (let i = 0; i < count && p + 46 <= u8.length; i++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    files.set(new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nlen)), { method, csize, off });
+    p += 46 + nlen + xlen + clen;
+  }
+  const read = async name => {
+    const f = files.get(name);
+    if (!f) return null;
+    const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true);
+    const data = u8.subarray(start, start + f.csize);
+    if (f.method === 0) return data;
+    if (f.method !== 8) throw new Error('呢個 .mxl 用咗唔支援嘅壓縮方式，請改為匯出未壓縮嘅 .musicxml。');
+    if (typeof DecompressionStream === 'undefined') throw new Error('呢個瀏覽器解唔到 .mxl，請改為匯出未壓縮嘅 .musicxml。');
+    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  };
+  let root = null;
+  const container = await read('META-INF/container.xml');
+  if (container) { const m = /full-path\s*=\s*"([^"]+)"/.exec(decodeText(container)); if (m) root = m[1]; }
+  if (!root || !files.has(root)) root = [...files.keys()].find(n => !n.startsWith('META-INF') && /\.(xml|musicxml)$/i.test(n));
+  if (!root) throw new Error('.mxl 入面搵唔到樂譜。');
+  return decodeText(await read(root));
+}
+
+function parseMusicXML(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('MusicXML 格式有錯，讀唔到。');
+  const root = doc.documentElement;
+  if (root.nodeName === 'score-timewise') throw new Error('暫時只支援 score-partwise 格式嘅 MusicXML（大部分樂譜軟件匯出嘅都係呢種）。');
+  if (root.nodeName !== 'score-partwise') throw new Error('呢個檔案唔係 MusicXML 樂譜。');
+  const kids = (el, tag) => { const out = []; if (el) for (const c of el.children) if (c.nodeName === tag) out.push(c); return out; };
+  const kid = (el, tag) => { if (el) for (const c of el.children) if (c.nodeName === tag) return c; return null; };
+  const txt = (el, tag) => { const c = kid(el, tag); return c ? c.textContent.trim() : null; };
+  const PPQ = 960, STEPS = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 }, SEMI = [0, 2, 4, 5, 7, 9, 11];
+  const TYPES = { maxima: 32, long: 16, breve: 8, whole: 4, half: 2, quarter: 1, eighth: 0.5, '16th': 0.25, '32nd': 0.125, '64th': 0.0625, '128th': 0.03125 };
+
+  const credit = root.querySelector('credit-words');
+  const title = txt(kid(root, 'work'), 'work-title') || txt(root, 'movement-title') || (credit ? credit.textContent.trim() : '');
+  const partNames = new Map();
+  for (const sp of kids(kid(root, 'part-list'), 'score-part')) partNames.set(sp.getAttribute('id'), txt(sp, 'part-name') || '');
+  const parts = kids(root, 'part');
+  if (!parts.length) throw new Error('呢份 MusicXML 入面冇任何聲部。');
+
+  const tempos = [], timesigs = [], markers = [], measureStarts = [], voices = [], partStaves = [];
+  let keyFifths = null, endTick = 0;
+  parts.forEach((part, pi) => {
+    let divisions = 1, pos = 0, transpose = 0, staves = 1;
+    const clefs = { 1: 'G' }, voiceMap = new Map();
+    const ticks = el => Math.round((+(txt(el, 'duration') || 0)) * PPQ / divisions);
+    const partName = partNames.get(part.getAttribute('id')) || `聲部 ${pi + 1}`;
+    kids(part, 'measure').forEach((meas, mi) => {
+      if (pi === 0) measureStarts.push({ tick: pos, label: meas.getAttribute('number') || String(mi + 1) });
+      else if (measureStarts[mi]) pos = measureStarts[mi].tick;
+      let mMax = pos, lastOnset = pos;
+      const tempoFrom = el => {
+        for (const s of el.getElementsByTagName('sound')) { const tp = parseFloat(s.getAttribute('tempo')); if (tp > 0) { tempos.push({ tick: pos, mpq: 6e7 / tp }); return true; } }
+        return false;
+      };
+      for (const el of meas.children) {
+        const tag = el.nodeName;
+        if (tag === 'attributes') {
+          const d = txt(el, 'divisions'); if (d && +d > 0) divisions = +d;
+          const st = txt(el, 'staves'); if (st) staves = +st || 1;
+          const key = kid(el, 'key'); if (key && keyFifths === null && pi === 0) { const f = txt(key, 'fifths'); if (f !== null) keyFifths = +f; }
+          const time = kid(el, 'time');
+          if (time && pi === 0) {
+            const b = txt(time, 'beats'), bt = txt(time, 'beat-type');
+            if (b && bt) timesigs.push({ tick: pos, num: b.split('+').reduce((s, x) => s + (parseInt(x) || 0), 0) || 4, den: parseInt(bt) || 4 });
+          }
+          for (const c of kids(el, 'clef')) clefs[+(c.getAttribute('number') || 1)] = txt(c, 'sign') || 'G';
+          const tr = kid(el, 'transpose'); if (tr) transpose = (+(txt(tr, 'chromatic') || 0)) + 12 * (+(txt(tr, 'octave-change') || 0));
+        } else if (tag === 'direction') {
+          if (!tempoFrom(el)) {
+            const met = el.querySelector('metronome');
+            const pm = met && parseFloat(txt(met, 'per-minute')), unit = met && TYPES[txt(met, 'beat-unit')];
+            if (pm > 0 && unit) tempos.push({ tick: pos, mpq: 6e7 / (pm * unit * (kid(met, 'beat-unit-dot') ? 1.5 : 1)) });
+          }
+          if (pi === 0) for (const r of el.getElementsByTagName('rehearsal')) if (r.textContent.trim()) markers.push({ tick: pos, label: r.textContent.trim() });
+        } else if (tag === 'sound') {
+          const tp = parseFloat(el.getAttribute('tempo')); if (tp > 0) tempos.push({ tick: pos, mpq: 6e7 / tp });
+        } else if (tag === 'backup') {
+          pos = Math.max(0, pos - ticks(el));
+        } else if (tag === 'forward') {
+          pos += ticks(el); mMax = Math.max(mMax, pos);
+        } else if (tag === 'note') {
+          const isChord = !!kid(el, 'chord'), isGrace = !!kid(el, 'grace'), rest = kid(el, 'rest');
+          const d = isGrace ? 0 : ticks(el), onset = isChord ? lastOnset : pos;
+          if (!isChord) lastOnset = pos;
+          if (!isGrace && !kid(el, 'cue') && d > 0) {
+            const voiceNo = txt(el, 'voice') || '1', staffNo = +(txt(el, 'staff') || 1);
+            let v = voiceMap.get(voiceNo);
+            if (!v) { v = { name: partName, part: pi, voiceNo, notes: [], rests: [], staffCount: {}, fromScore: true }; voiceMap.set(voiceNo, v); voices.push(v); }
+            const type = txt(el, 'type'), dots = kids(el, 'dot').length;
+            const base = TYPES[type] || null;
+            const clef = clefs[staffNo] || 'G';
+            if (rest) {
+              const ds = txt(rest, 'display-step'), dO = txt(rest, 'display-octave');
+              v.rests.push({ k0: onset, k1: onset + d, base, dots, clef, st: staves >= 2 ? (staffNo === 1 ? 0 : 1) : null, whole: rest.getAttribute('measure') === 'yes' || !type,
+                dispStep: ds && dO !== null ? (+dO) * 7 + STEPS[ds] : null });
+            } else {
+              const pitch = kid(el, 'pitch');
+              if (pitch) {
+                const letter = STEPS[txt(pitch, 'step')], alter = Math.round(+(txt(pitch, 'alter') || 0)), oct = +(txt(pitch, 'octave') || 4);
+                const ties = kids(el, 'tie').map(t => t.getAttribute('type'));
+                const beam1 = kids(el, 'beam').find(b => (b.getAttribute('number') || '1') === '1');
+                v.notes.push({ p: (oct + 1) * 12 + SEMI[letter] + alter + transpose, v: 84, k0: onset, k1: onset + d,
+                  x: { letter, alter, oct, clef, st: staves >= 2 ? (staffNo === 1 ? 0 : 1) : clef === 'F' ? 1 : clef === 'G' ? 0 : null, base, dots, stem: txt(el, 'stem'), beam: beam1 ? beam1.textContent.trim() : null,
+                    tieStart: ties.includes('start'), tieStop: ties.includes('stop') } });
+                v.staffCount[staffNo] = (v.staffCount[staffNo] || 0) + 1;
+              }
+            }
+          }
+          if (!isChord) pos += d;
+          mMax = Math.max(mMax, pos);
+        }
+      }
+      pos = mMax;
+    });
+    endTick = Math.max(endTick, pos);
+    partStaves[pi] = staves;
+    // Name voices: piano right / left hand, otherwise part name + voice number.
+    const vs = [...voiceMap.values()].filter(v => v.notes.length);
+    if (vs.length > 1) {
+      const used = {};
+      for (const v of vs) {
+        let label;
+        if (staves === 2) { const up = (v.staffCount[1] || 0) >= (v.staffCount[2] || 0); label = up ? '右手' : '左手'; }
+        else label = `第 ${v.voiceNo} 聲部`;
+        used[label] = (used[label] || 0) + 1;
+        v.name = `${partName}・${label}${used[label] > 1 ? ' ' + used[label] : ''}`;
+      }
+    }
+  });
+  if (!voices.some(v => v.notes.length)) throw new Error('呢份 MusicXML 入面搵唔到任何音符。');
+  return { title, ppq: PPQ, tempos, timesigs, markers, voices, keyFifths, measureStarts, endTick, fromScore: true };
+}
+
+/* ================================================================
    Song model: tempo map, bars, per-voice notes in seconds
    ================================================================ */
 function buildSong(raw) {
@@ -283,11 +442,22 @@ function buildSong(raw) {
       const k1 = Math.max(n.k1, n.k0 + Math.round(ppq / 16));
       lastTick = Math.max(lastTick, k1);
       pMin = Math.min(pMin, n.p); pMax = Math.max(pMax, n.p);
-      return { p: n.p, v: n.v, k0: n.k0, k1, t0: tickToSec(n.k0), t1: tickToSec(k1), cls: -1 };
+      return { p: n.p, v: n.v, k0: n.k0, k1, t0: tickToSec(n.k0), t1: tickToSec(k1), cls: -1, x: n.x || null };
     }).sort((a, b) => a.k0 - b.k0 || a.p - b.p);
+    // Tied notes (from a score) sound once, for the whole chain, but each written note still lights up.
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i];
+      if (!n.x || !n.x.tieStart) continue;
+      for (let j = i + 1; j < notes.length && notes[j].k0 <= n.k1 + ppq / 8; j++) {
+        const m = notes[j];
+        if (m.p === n.p && m.x && m.x.tieStop && Math.abs(m.k0 - n.k1) <= ppq / 8 && !m.noPlay) { n.tieTo = m; m.noPlay = true; break; }
+      }
+    }
+    for (let i = notes.length - 1; i >= 0; i--) notes[i].pt1 = notes[i].tieTo ? notes[i].tieTo.pt1 : notes[i].t1;
+    const rests = (v.rests || []).map(r => ({ ...r, t0: tickToSec(r.k0), t1: tickToSec(r.k1) })).sort((a, b) => a.k0 - b.k0);
     const mean = notes.reduce((s, n) => s + n.p, 0) / notes.length;
     const maxDur = notes.reduce((s, n) => Math.max(s, n.t1 - n.t0), 0);
-    return { name: v.name, drum: !!v.drum, notes, mean, maxDur, muted: false };
+    return { name: v.name, drum: !!v.drum, notes, rests, mean, maxDur, muted: false, fromScore: !!v.fromScore };
   }).filter(v => v.notes.length);
   voices.sort((a, b) => (a.drum - b.drum) || (b.mean - a.mean));
   let ci = 0;
@@ -298,6 +468,17 @@ function buildSong(raw) {
   if (ts[0].tick > 0) ts.unshift({ tick: 0, num: 4, den: 4 });
   const measures = [];
   let k = 0;
+  if (raw.measureStarts && raw.measureStarts.length) {
+    // Bars exactly as the score has them (pickup bars, odd lengths, written bar numbers).
+    const end = Math.max(raw.endTick || 0, lastTick);
+    raw.measureStarts.forEach((ms, i) => {
+      const kEnd = i + 1 < raw.measureStarts.length ? raw.measureStarts[i + 1].tick : end;
+      if (kEnd <= ms.tick) return;
+      let cur = ts[0]; for (const s of ts) if (s.tick <= ms.tick) cur = s;
+      measures.push({ k: ms.tick, t: tickToSec(ms.tick), num: cur.num, den: cur.den, len: kEnd - ms.tick, label: ms.label });
+    });
+    k = end;
+  }
   while (k < lastTick - 1 || measures.length === 0) {
     let cur = ts[0], next = null;
     for (const s of ts) { if (s.tick <= k) cur = s; else { next = s; break; } }
@@ -501,9 +682,9 @@ function schedule() {
     let i = ptr[vi];
     while (i < v.notes.length && v.notes[i].t0 < horizon) {
       const n = v.notes[i];
-      if (!v.muted && !v.drum && n.t0 >= now - 0.06) {
+      if (!v.muted && !v.drum && !n.noPlay && n.t0 >= now - 0.06) {
         const when = startCtx + (n.t0 - startSong) / rate;
-        playNote(vi, n, Math.max(when, ac.currentTime), (n.t1 - n.t0) / rate);
+        playNote(vi, n, Math.max(when, ac.currentTime), ((n.pt1 ?? n.t1) - n.t0) / rate);
       }
       i++;
     }
@@ -598,6 +779,11 @@ function buildScore(song) {
 
   // Which staff each voice mostly lives on, and how stems are shared.
   const staffOf = (v, p) => v.mean >= 60 ? (p < 53 ? 1 : 0) : (p > 67 ? 0 : 1);
+  const clefStaff = (clef, p, v) => clef === 'F' ? 1 : clef === 'G' ? 0 : (p != null ? p : v.mean) >= 60 ? 0 : 1;
+  const noteStaff = (v, n) => n.x ? (n.x.st != null ? n.x.st : clefStaff(n.x.clef, n.p, v)) : staffOf(v, n.p);
+  const effClef = (clef, st) => clef === 'G' || clef === 'F' ? clef : st === 0 ? 'G' : 'F';
+  const xSpell = n => ({ step: n.x.oct * 7 + n.x.letter, letter: n.x.letter, acc: n.x.alter });
+  const split = value => value === 3 ? [2, 1] : value === 1.5 ? [1, 1] : value === 0.75 ? [0.5, 1] : [value, 0];
   const perStaff = [[], []];
   song.voices.forEach(v => { if (!v.drum) perStaff[v.mean >= 60 ? 0 : 1].push(v); });
   song.voices.forEach(v => { v.stemPolicy = ['auto', 'auto']; });
@@ -619,25 +805,49 @@ function buildScore(song) {
       if (next) gaps.push(next.t0 - g.t0);
       const mi = measAt(g.k0), mEnd = M[mi].kEnd;
       for (const st of [0, 1]) {
-        const ns = g.notes.filter(n => staffOf(v, n.p) === st);
+        const ns = g.notes.filter(n => noteStaff(v, n) === st);
         if (!ns.length) continue;
         const actual = Math.max(...ns.map(n => n.k1 - n.k0));
         const gap = next ? next.k0 - g.k0 : Infinity;
         let nominal = gap < Infinity && actual > gap * 0.55 && actual < gap * 1.6 ? gap : actual;
         nominal = Math.min(nominal, mEnd - g.k0);
-        const value = noteValue(nominal / ppq);
-        const notes = ns.map(n => ({ n, ...spell(n.p, fifths), show: null, dx: 0 })).sort((a, b) => a.step - b.step);
-        const ev = { v, k0: g.k0, t0: g.t0, staff: st, notes, value, m: mi,
-          filled: value < 2, stem: value < 4, dot: value === 3 || value === 1.5 || value === 0.75,
-          flags: value < 0.25 ? 3 : value < 0.5 ? 2 : value < 1 ? 1 : 0, beam: null, up: true };
-        const mid = st === 0 ? 34 : 22, avg = notes.reduce((s, x) => s + x.step, 0) / notes.length;
-        const pol = v.stemPolicy[st];
-        ev.up = pol === 'up' ? true : pol === 'down' ? false : avg < mid;
+        const xs = ns[0].x;
+        let [base, dots] = split(noteValue(nominal / ppq));
+        if (xs && xs.base) { base = xs.base; dots = xs.dots; }
+        const value = base * (dots === 1 ? 1.5 : dots >= 2 ? 1.75 : 1);
+        const notes = ns.map(n => ({ n, ...(n.x ? xSpell(n) : spell(n.p, fifths)), show: null, dx: 0 })).sort((a, b) => a.step - b.step);
+        const ev = { v, k0: g.k0, t0: g.t0, staff: st, clef: effClef(xs ? xs.clef : null, st), notes, value, base, dots, m: mi,
+          filled: base < 2, stem: base < 4, dot: dots > 0,
+          flags: base <= 0.125 ? 3 : base <= 0.25 ? 2 : base <= 0.5 ? 1 : 0, beam: null, up: true };
+        const mid = clefMid(ev.clef), avg = notes.reduce((s, x) => s + x.step, 0) / notes.length;
+        const pol = v.stemPolicy[st], written = xs && (xs.stem === 'up' || xs.stem === 'down') ? xs.stem : null;
+        ev.up = written ? written === 'up' : pol === 'up' ? true : pol === 'down' ? false : avg < mid;
+        ev.fixedStem = !!written;
+        if (xs && xs.stem === 'none') ev.stem = false;
         v.events.push(ev); all.push(ev);
       }
     });
-    // Beam runs of flagged notes inside one beat.
-    for (const st of [0, 1]) {
+    // Beams: as engraved when the score says so, otherwise runs of flagged notes inside one beat.
+    if (v.fromScore) for (const st of [0, 1]) {
+      let run = [];
+      const done = () => {
+        if (run.length >= 2) {
+          const b = { evs: run, frame: -1 };
+          const ups = run.filter(e => e.up).length, up = ups * 2 >= run.length;
+          run.forEach(e => { e.beam = b; e.up = up; });
+        }
+        run = [];
+      };
+      for (const e of v.events.filter(e => e.staff === st)) {
+        const bm = e.notes[0].n.x && e.notes[0].n.x.beam;
+        if (bm === 'begin') { done(); run = [e]; }
+        else if (bm === 'continue') { if (run.length) run.push(e); }
+        else if (bm === 'end') { if (run.length) run.push(e); done(); }
+        else done();
+      }
+      done();
+    }
+    if (!v.fromScore) for (const st of [0, 1]) {
       const evs = v.events.filter(e => e.staff === st);
       let run = [];
       const flush = () => {
@@ -661,6 +871,13 @@ function buildScore(song) {
       }
       flush();
     }
+    // Rests (scores only).
+    v.restEvents = (v.rests || []).map(r => {
+      const st = r.st != null ? r.st : clefStaff(r.clef, null, v), clef = effClef(r.clef, st), mid = clefMid(clef);
+      const pol = v.stemPolicy[st];
+      const step = r.dispStep != null ? r.dispStep : mid + (pol === 'up' ? 4 : pol === 'down' ? -4 : 0);
+      return { ...r, staff: st, clef, step, m: measAt(r.k0) };
+    });
     // Seconds: shift a notehead sideways when it sits a step from its neighbour.
     for (const e of v.events) for (let i = 1; i < e.notes.length; i++) {
       if (e.notes[i].step - e.notes[i - 1].step === 1 && !e.notes[i - 1].dx) e.notes[i].dx = e.up ? 1 : -1;
@@ -674,15 +891,26 @@ function buildScore(song) {
     if (e.m !== curM) { curM = e.m; state = new Map(); }
     for (const x of e.notes) {
       const key = e.staff * 1000 + x.step, cur = state.has(key) ? state.get(key) : sigAcc[x.letter];
-      if (x.acc !== cur) { x.show = x.acc; state.set(key, x.acc); }
+      if (x.acc !== cur) { if (!x.n.noPlay) x.show = x.acc; state.set(key, x.acc); }
     }
   }
+  // Clef changes per staff, so the fixed system start and mid-line clefs follow the score.
+  song.clefs = [0, 1].map(st => {
+    const list = [];
+    for (const e of all) if (e.staff === st && (!list.length || list[list.length - 1].clef !== e.clef)) list.push({ t0: e.t0, clef: e.clef });
+    if (!list.length) list.push({ t0: 0, clef: st === 0 ? 'G' : 'F' });
+    list[0].t0 = -Infinity;
+    return list;
+  });
   gaps.sort((a, b) => a - b);
   song.minGap = Math.max(0.06, gaps.length ? gaps[Math.floor(gaps.length * 0.2)] : 0.5);
 }
 
 const staffMetrics = H => { const s = Math.max(6, Math.min(13, H / 26)), mid = H / 2 + 8; return { s, yT: mid - 5 * s, yB: mid + 5 * s, hw: s * 1.3 }; };
-const stepY = (g, st, step) => st === 0 ? g.yT - (step - 34) * g.s / 2 : g.yB - (step - 22) * g.s / 2;
+const clefMid = clef => clef === 'F' ? 22 : 34;  // middle-line step: D3 in bass clef, B4 in treble clef
+const stepY = (g, st, step, clef) => (st === 0 ? g.yT : g.yB) - (step - clefMid(clef || (st === 0 ? 'G' : 'F'))) * g.s / 2;
+const clefAt = (st, t) => { const l = song.clefs[st]; let c = l[0].clef; for (const x of l) { if (x.t0 <= t) c = x.clef; else break; } return c; };
+const CLEF_GLYPH = { G: ['𝄞', 1.9], F: ['𝄢', -0.25] };  // glyph and baseline offset from the staff's middle line, in spaces
 const lbEv = (arr, t) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m].t0 < t) lo = m + 1; else hi = m; } return lo; };
 let scoreFrame = 0;
 
@@ -712,7 +940,7 @@ function drawScore(ctx, W, H, t, pps, px) {
   for (let m = Math.max(0, Math.floor(measureAtTime(Math.max(0, tL)))); m < M.length && M[m].t <= tR; m++) {
     const x = Math.round(X(M[m].t) - hw * 0.9) + .5;
     ctx.fillStyle = INK(.7); ctx.fillRect(x - 0.6, top, 1.3, bot - top);
-    ctx.fillStyle = 'rgba(149,156,174,.75)'; ctx.fillText(String(m + 1), x + 3, top - 6);
+    ctx.fillStyle = 'rgba(149,156,174,.75)'; ctx.fillText(M[m].label || String(m + 1), x + 3, top - 6);
   }
   const endX = X(song.measures[M.length - 1].t1) - hw * 0.9;
   if (endX < W) { ctx.fillStyle = INK(.8); ctx.fillRect(endX - 5, top, 1.3, bot - top); ctx.fillRect(endX - 1, top, 3.5, bot - top); }
@@ -734,14 +962,14 @@ function drawScore(ctx, W, H, t, pps, px) {
       const base = active ? glowCol(v) : INK((past ? 0.6 : 0.96) * dim);
       ctx.fillStyle = base; ctx.strokeStyle = base;
       if (active) { ctx.shadowColor = glowCol(v); ctx.shadowBlur = 14; }
-      const ys = e.notes.map(q => stepY(g, e.staff, q.step));
+      const ys = e.notes.map(q => stepY(g, e.staff, q.step, e.clef));
       const yTop = Math.min(...ys), yBot = Math.max(...ys);
       // ledger lines
       ctx.fillStyle = active ? base : INK(0.8 * dim);
       for (const q of e.notes) {
-        const lx = x + q.dx * hw * 0.95, [lo, hi] = e.staff === 0 ? [30, 38] : [18, 26];
-        for (let st = lo - 2; st >= q.step; st -= 2) ctx.fillRect(lx - hw * 0.85, stepY(g, e.staff, st) - 0.6, hw * 1.7, 1.2);
-        for (let st = hi + 2; st <= q.step; st += 2) ctx.fillRect(lx - hw * 0.85, stepY(g, e.staff, st) - 0.6, hw * 1.7, 1.2);
+        const lx = x + q.dx * hw * 0.95, lo = clefMid(e.clef) - 4, hi = clefMid(e.clef) + 4;
+        for (let st = lo - 2; st >= q.step; st -= 2) ctx.fillRect(lx - hw * 0.85, stepY(g, e.staff, st, e.clef) - 0.6, hw * 1.7, 1.2);
+        for (let st = hi + 2; st <= q.step; st += 2) ctx.fillRect(lx - hw * 0.85, stepY(g, e.staff, st, e.clef) - 0.6, hw * 1.7, 1.2);
       }
       // noteheads
       e.notes.forEach((q, qi) => {
@@ -751,7 +979,7 @@ function drawScore(ctx, W, H, t, pps, px) {
         if (colorMode === 'motif' && !on) col = hsl(motifColor(q.n.cls), (q.n.t1 <= t ? 0.6 : 0.95) * dim, 6);
         ctx.fillStyle = col; ctx.strokeStyle = col;
         ctx.save(); ctx.translate(nx, ny);
-        if (e.value >= 4) {
+        if (e.base >= 4) {
           ctx.beginPath(); ctx.ellipse(0, 0, hw * 0.62, s * 0.46, 0, 0, Math.PI * 2); ctx.lineWidth = s * 0.16; ctx.stroke();
         } else {
           ctx.rotate(-0.38); ctx.beginPath(); ctx.ellipse(0, 0, hw / 2, s * 0.4, 0, 0, Math.PI * 2);
@@ -760,11 +988,20 @@ function drawScore(ctx, W, H, t, pps, px) {
         ctx.restore();
         if (q.show !== null) {
           ctx.font = `${s * 2.2}px ${MUSIC_FONT}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-          ctx.fillText(q.show === 1 ? '♯' : q.show === -1 ? '♭' : '♮', nx - hw * 0.62 - (e.notes.some(o => o.dx < 0) ? hw : 0), ny + (q.show === -1 ? -s * 0.25 : 0));
+          ctx.fillText(q.show === 1 ? '♯' : q.show === -1 ? '♭' : q.show === 2 ? '𝄪' : q.show === -2 ? '𝄫' : '♮', nx - hw * 0.62 - (e.notes.some(o => o.dx < 0) ? hw : 0), ny + (q.show === -1 ? -s * 0.25 : 0));
         }
         if (e.dot) {
-          const dy = ((e.staff === 0 ? q.step - 30 : q.step - 18) % 2 === 0) ? -s / 2 : 0;
-          ctx.beginPath(); ctx.arc(nx + hw * 0.9 + (e.notes.some(o => o.dx > 0) ? hw : 0), ny + dy, s * 0.17, 0, Math.PI * 2); ctx.fill();
+          const dy = ((q.step - clefMid(e.clef)) % 2 === 0) ? -s / 2 : 0;
+          for (let d = 0; d < Math.min(2, e.dots || 1); d++) {
+            ctx.beginPath(); ctx.arc(nx + hw * (0.9 + d * 0.5) + (e.notes.some(o => o.dx > 0) ? hw : 0), ny + dy, s * 0.17, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        if (q.n.tieTo) {
+          const x2 = X(q.n.tieTo.t0), d = e.up ? 1 : -1, x1 = nx + hw * 0.6, xe = x2 - hw * 0.6, ty = ny + d * s * 0.65;
+          if (xe > x1) {
+            ctx.beginPath(); ctx.moveTo(x1, ty); ctx.quadraticCurveTo((x1 + xe) / 2, ty + d * Math.min(s * 1.4, s * 0.5 + (xe - x1) * 0.08), xe, ty);
+            ctx.lineWidth = s * 0.14; ctx.strokeStyle = on ? col : INK((q.n.tieTo.t1 <= t ? 0.6 : 0.9) * dim); ctx.stroke(); ctx.strokeStyle = col;
+          }
         }
         if (on) halos.push([nx, ny, glowHsl(v)]);
       });
@@ -792,6 +1029,34 @@ function drawScore(ctx, W, H, t, pps, px) {
       ctx.shadowBlur = 0;
     }
   }
+  // rests
+  const REST = { 4: '𝄻', 2: '𝄼', 1: '𝄽', 0.5: '𝄾', 0.25: '𝄿', 0.125: '𝅀' };
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const v of song.voices) {
+    if (!v.restEvents || !v.restEvents.length) continue;
+    const dim = v.muted ? 0.28 : 1;
+    for (let i = lbEv(v.restEvents, tL - 8); i < v.restEvents.length; i++) {
+      const r = v.restEvents[i];
+      if (r.t0 > tR + 0.3) break;
+      const base = r.whole ? 4 : r.base || 1, glyph = REST[base] || REST[1];
+      const x = r.whole ? (X(M[r.m].t) + X(M[r.m].t1)) / 2 - hw * 0.9 : X(r.t0);
+      let y = stepY(g, r.staff, r.step, r.clef);
+      if (base >= 4) y -= s * 0.5;
+      ctx.font = `${s * 3.1}px ${MUSIC_FONT}`;
+      ctx.fillStyle = INK((r.t1 <= t ? 0.5 : 0.85) * dim);
+      ctx.fillText(glyph, x, y);
+      if (r.dots) { ctx.beginPath(); ctx.arc(x + hw * 0.9, y - s * 0.5, s * 0.17, 0, Math.PI * 2); ctx.fill(); }
+    }
+  }
+  // clef changes inside the line
+  ctx.fillStyle = INK(.9);
+  for (const st of [0, 1]) for (const c of song.clefs[st].slice(1)) {
+    if (c.t0 < tL - 1 || c.t0 > tR + 1) continue;
+    const [gl, off] = CLEF_GLYPH[c.clef];
+    ctx.font = `${s * 2.4}px ${MUSIC_FONT}`; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(gl, X(c.t0) - hw * 1.9, (st === 0 ? g.yT : g.yB) + off * s * 0.75);
+  }
+  ctx.textAlign = 'left';
   // soft light around sounding notes
   for (const [hx, hy, c] of halos) {
     const rg = ctx.createRadialGradient(hx, hy, 0, hx, hy, s * 2.6);
@@ -804,17 +1069,15 @@ function drawScore(ctx, W, H, t, pps, px) {
   ctx.fillStyle = INK(.85); ctx.fillRect(s * 1.1, top, 1.4, bot - top);
   ctx.fillRect(s * 0.45, top, s * 0.28, bot - top);
   ctx.fillStyle = INK(.95); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  const tH = t + (hdr - px) / pps, hClef = [clefAt(0, tH), clefAt(1, tH)];
   ctx.font = `${s * 3.2}px ${MUSIC_FONT}`;
-  ctx.fillText('𝄞', s * 2.75, stepY(g, 0, 32) + s * 0.9);
-  ctx.font = `${s * 3.2}px ${MUSIC_FONT}`;
-  ctx.fillText('𝄢', s * 2.75, stepY(g, 1, 24) + s * 0.75);
+  for (const st of [0, 1]) { const [gl, off] = CLEF_GLYPH[hClef[st]]; ctx.fillText(gl, s * 2.75, (st === 0 ? g.yT : g.yB) + off * s); }
   ctx.font = `${s * 2.2}px ${MUSIC_FONT}`; ctx.textBaseline = 'middle';
   const sharpSteps = [38, 35, 39, 36, 33, 37, 34], flatSteps = [34, 37, 33, 36, 32, 35, 31];
   for (let i = 0; i < ks; i++) {
     const st = song.fifths > 0 ? sharpSteps[i] : flatSteps[i], gl = song.fifths > 0 ? '♯' : '♭';
     const kx = s * 4.6 + i * s * 0.95, off = song.fifths > 0 ? 0 : -s * 0.25;
-    ctx.fillText(gl, kx, stepY(g, 0, st) + off);
-    ctx.fillText(gl, kx, stepY(g, 1, st - 14) + off);
+    for (const sf of [0, 1]) ctx.fillText(gl, kx, stepY(g, sf, st - (hClef[sf] === 'F' ? 14 : 0), hClef[sf]) + off);
   }
   const ts = song.measures[0], tx = s * (4.4 + ks * 0.95 + 0.9);
   ctx.font = `900 ${s * 2.15}px ${getComputedStyle(document.documentElement).getPropertyValue('--f-display')}`;
@@ -830,7 +1093,7 @@ function drawScore(ctx, W, H, t, pps, px) {
 function drawBeam(ctx, b, g, X, t, glow, dim) {
   const s = g.s, hw = g.hw, up = b.evs[0].up;
   const pts = b.evs.map(e => {
-    const ys = e.notes.map(q => stepY(g, e.staff, q.step));
+    const ys = e.notes.map(q => stepY(g, e.staff, q.step, e.clef));
     const x = X(e.t0), sx = up ? x + hw / 2 - 0.7 : x - hw / 2 + 0.7;
     const ext = up ? Math.min(...ys) : Math.max(...ys);
     return { e, sx, ext, nat: ext + (up ? -3.4 : 3.4) * s };
@@ -1104,8 +1367,14 @@ let userRaw = null;
 async function loadFile(f) {
   if (!f) return;
   try {
-    const raw = parseMidi(await f.arrayBuffer());
-    if (!raw.title) raw.title = f.name.replace(/\.(mid|midi)$/i, '');
+    const buf = await f.arrayBuffer(), head = new Uint8Array(buf.slice(0, 4));
+    const isZip = head[0] === 0x50 && head[1] === 0x4B, isMidi = head[0] === 0x4D && head[1] === 0x54 && head[2] === 0x68 && head[3] === 0x64;
+    let raw;
+    if (isMidi) raw = parseMidi(buf);
+    else if (isZip) raw = parseMusicXML(await unzipMxl(buf));
+    else if (/\.(musicxml|xml)$/i.test(f.name) || /^\s*(\uFEFF)?</.test(decodeText(new Uint8Array(buf.slice(0, 200))))) raw = parseMusicXML(decodeText(new Uint8Array(buf)));
+    else raw = parseMidi(buf);
+    if (!raw.title) raw.title = f.name.replace(/\.(mid|midi|musicxml|xml|mxl)$/i, '');
     userRaw = { raw, name: f.name };
     let o = pieceEl.querySelector('option[value="user"]');
     if (!o) { o = document.createElement('option'); o.value = 'user'; pieceEl.append(o); }
