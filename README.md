@@ -19,7 +19,7 @@
   - **PDF 樂譜**：先用免費嘅 [Audiveris](https://github.com/Audiveris/audiveris)，或者 MuseScore 嘅 PDF 匯入，轉成 MusicXML 再拖入嚟。
   - 暫時未支援：反覆記號（照寫出嚟嘅次序播）、裝飾音、`score-timewise` 格式。
 - **即時合成聲音**（Web Audio），可以逐個聲部靜音、調速度、拖曳畫面前後捲動。
-- 內置兩個示範：《兩隻老虎》四部輪唱（睇卡農式結構）、原創小品《街燈》（AABA 曲式）。
+- 內置三個示範：巴赫《C 大調前奏曲》BWV 846（MusicXML，MuseScore 社群謄寫本，經 music21 樂譜庫發佈）、《兩隻老虎》四部輪唱（睇卡農式結構）、原創小品《街燈》（AABA 曲式）。
 
 ## 快捷鍵
 
